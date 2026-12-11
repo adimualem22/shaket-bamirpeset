@@ -521,3 +521,6 @@ button:disabled { opacity: .45; }
 .btn:active, .chip:active, .iconbtn:active, .cell:active, .gcard:active { filter: brightness(1.25); }
 .stage { width: 100%; text-align: right; font: inherit; color: var(--text); }
 .overlay.closing { pointer-events: none; }
+
+/* שוברים שכתבתם */
+.voucher-chips .chip, .chips .chip.vc { white-space: normal; text-align: start; line-height: 1.35; }

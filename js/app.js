@@ -419,9 +419,21 @@ function endScreen(gm, result, adv) {
 }
 
 // ---------- כספת שוברים ----------
+const VOUCHER_MAX = 80;
+
+function addCustomVoucher(text) {
+  const t = text.trim().replace(/\s+/g, ' ').slice(0, VOUCHER_MAX);
+  if (!t) return '';
+  const i = state.voucherCustom.indexOf(t);
+  if (i >= 0) state.voucherCustom.splice(i, 1);
+  state.voucherCustom.push(t);
+  if (state.voucherCustom.length > 40) state.voucherCustom.splice(0, state.voucherCustom.length - 40);
+  return t;
+}
+
 function renderVault() {
   clear(main);
-  main.append(h('h2', null, '🎟️ כספת השוברים לחדר'), h('p', { class: 'muted small' }, 'כל שובר שהרווחתם במרפסת נשמר כאן. מממשים כשנכנסים פנימה.'));
+  main.append(h('h2', null, '🎟️ כספת השוברים לחדר'), h('p', { class: 'muted small' }, 'כל שובר שהרווחתם במרפסת נשמר כאן. מממשים כשנכנסים פנימה: כותבים מה יהיה בשובר, או נותנים לאפליקציה להגריל.'));
   [0, 1].forEach((p) => {
     const n = state.stats[p].vouchers;
     main.append(h('div', { class: 'card stack' },
@@ -430,24 +442,94 @@ function renderVault() {
         ? btn('לממש שובר 🎟️', () => redeem(p), 'gold block')
         : h('div', { class: 'small muted' }, `עוד אין שוברים. ${g(p, 'תנצח', 'תנצחי')} בשלב "סף רתיחה" או במשחקים כדי לאסוף.`)));
   });
+  main.append(btn(`✍️ השוברים שכתבנו${state.voucherCustom.length ? ` (${state.voucherCustom.length})` : ''}`, editCustomVouchers, 'ghost block'));
   if (state.redeemed.length) {
     const list = h('div', { class: 'list' });
-    state.redeemed.slice().reverse().forEach((r) => list.append(h('div', { class: 'list-item' }, h('span', null, h('b', { class: `who${r.p}` }, name(r.p)), ` · ${r.t}`))));
+    state.redeemed.slice().reverse().forEach((r) => list.append(h('div', { class: 'list-item' }, h('span', null, h('b', { class: `who${r.p}` }, name(r.p)), ` · ${r.own ? '✍️ ' : ''}${r.t}`))));
     main.append(h('h3', { style: { marginTop: '16px' } }, 'מומשו הערב'), list);
   }
 }
 
+// עריכת רשימת השוברים האישיים (נכנסים גם להגרלה)
+function editCustomVouchers() {
+  let o = null;
+  const body = h('div', { class: 'stack' });
+  function render() {
+    clear(body);
+    const input = h('textarea', { maxlength: String(VOUCHER_MAX), rows: '2', placeholder: 'למשל: ערב סרט שאני בוחר/ת, בלי ויכוחים', autocomplete: 'off', enterkeyhint: 'done' });
+    const add = () => {
+      if (!addCustomVoucher(input.value)) { toast('כתבו קודם מה יהיה בשובר'); return; }
+      save();
+      render();
+      body.querySelector('textarea')?.focus();
+    };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+    body.append(
+      h('h2', null, '✍️ השוברים שכתבנו'),
+      h('p', { class: 'muted small' }, 'שוברים שכתבתם בעצמכם. כשמגרילים שובר בכספת, הם נכנסים להגרלה יחד עם השוברים של האפליקציה. נשמר בטלפון.'),
+      input,
+      btn('➕ הוספה לרשימה', add, 'primary block'),
+      h('div', { class: 'list' }, state.voucherCustom.length
+        ? state.voucherCustom.slice().reverse().map((t) => h('div', { class: 'list-item' }, h('span', null, t), h('button', { type: 'button', 'aria-label': 'מחיקה', onclick: () => { const i = state.voucherCustom.indexOf(t); if (i >= 0) state.voucherCustom.splice(i, 1); save(); render(); } }, '✕')))
+        : h('p', { class: 'muted center' }, 'עוד לא כתבתם שוברים.')),
+      btn('סיימתי ✔', () => o.close(), 'block'),
+    );
+  }
+  render();
+  o = sheet([body]);
+  o.onclose = () => { if (view === 'vault') renderVault(); };
+}
+
+// מימוש: לכתוב שובר משלך או להגריל
 function redeem(p) {
   if (state.stats[p].vouchers <= 0) return;
-  const v = deckDraw('vouchers', VOUCHERS, 'mix');
-  const text = fill(v.t);
-  state.stats[p].vouchers -= 1;
-  state.redeemed.push({ p, t: text, at: Date.now() });
-  save();
+  let o = null;
+  let done = false;
+  const input = h('textarea', { maxlength: String(VOUCHER_MAX), rows: '3', placeholder: 'מה יהיה בשובר? למשל: עיסוי כפות רגליים עכשיו', autocomplete: 'off', enterkeyhint: 'done' });
+  const counter = h('div', { class: 'small muted', style: { textAlign: 'left' } }, `0/${VOUCHER_MAX}`);
+  input.addEventListener('input', () => { counter.textContent = `${input.value.length}/${VOUCHER_MAX}`; });
+  const writeOwn = () => {
+    const t = input.value.trim().replace(/\s+/g, ' ').slice(0, VOUCHER_MAX);
+    if (!t) { toast('כתבו קודם מה יהיה בשובר'); input.focus(); return; }
+    finish(addCustomVoucher(t), true);
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); writeOwn(); } });
+  const drawRandom = () => {
+    const pool = VOUCHERS.concat(state.voucherCustom.map((t) => ({ h: 'any', t, own: true })));
+    const v = deckDraw('vouchers', pool, 'mix');
+    finish(v.own ? v.t : fill(v.t), !!v.own);
+  };
+  function finish(text, own) {
+    if (done || state.stats[p].vouchers <= 0) return;
+    done = true;
+    input.blur();
+    state.stats[p].vouchers -= 1;
+    state.redeemed.push({ p, t: text, own, at: Date.now() });
+    save();
+    o.onclose = null;
+    o.close();
+    showVoucher(p, text, own);
+  }
+  const recent = state.voucherCustom.slice(-6).reverse();
+  o = sheet([
+    h('h2', null, `🎟️ השובר של ${name(p)}`),
+    h('p', { class: 'muted small' }, `${g(p, 'כתוב', 'כתבי')} מה יהיה בשובר, או ${g(p, 'תן', 'תני')} לאפליקציה להגריל.`),
+    input,
+    counter,
+    recent.length ? h('div', { class: 'stack' },
+      h('div', { class: 'small muted' }, 'או לבחור שובר שכתבתם פעם:'),
+      h('div', { class: 'chips' }, recent.map((t) => h('button', { type: 'button', class: 'chip vc', onclick: () => { input.value = t; counter.textContent = `${t.length}/${VOUCHER_MAX}`; } }, t)))) : null,
+    btn('✍️ לממש את השובר שכתבתי', writeOwn, 'gold huge block'),
+    btn('🎲 שהאפליקציה תגריל', drawRandom, 'ghost block'),
+  ]);
+  o.onclose = () => { if (!done && view === 'vault') renderVault(); };
+}
+
+function showVoucher(p, text, own) {
   buzz(HAPTIC.start);
   const o = overlay([
     h('div', { class: 'voucher stack' },
-      h('div', { class: 'small' }, `שובר של ${name(p)} → ל${name(1 - p)}`),
+      h('div', { class: 'small' }, `שובר של ${name(p)} → ל${name(1 - p)}${own ? ' · ✍️ נכתב ביד' : ''}`),
       h('div', { class: 'vt' }, text),
       h('div', { class: 'small muted' }, 'תקף הלילה בחדר בלבד 😉')),
     btn('סגור ✔', () => { o.close(); renderVault(); }, 'primary huge block'),

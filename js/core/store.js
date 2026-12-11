@@ -26,6 +26,7 @@ export function defaults() {
     streak: { p: null, n: 0 },
     vibrate: true,
     foreheadCustom: [],
+    voucherCustom: [],
     decks: {},
     gameMem: {},
     redeemed: [],
@@ -49,6 +50,8 @@ function load() {
     if (![1, 1.5, 2].includes(merged.intensity)) merged.intensity = 1.5;
     if (!['calm', 'comp', 'spicy', 'mix'].includes(merged.heat)) merged.heat = 'mix';
     if (!Array.isArray(merged.foreheadCustom)) merged.foreheadCustom = [];
+    if (!Array.isArray(merged.voucherCustom)) merged.voucherCustom = [];
+    merged.voucherCustom = merged.voucherCustom.filter((t) => typeof t === 'string' && t.trim()).slice(-40);
     if (!Array.isArray(merged.redeemed)) merged.redeemed = [];
     return merged;
   } catch {
@@ -83,6 +86,7 @@ export function resetEvening() {
     intensity: state.intensity,
     vibrate: state.vibrate,
     foreheadCustom: state.foreheadCustom,
+    voucherCustom: state.voucherCustom,
     heat: state.heat,
   };
   const fresh = defaults();
