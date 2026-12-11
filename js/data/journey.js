@@ -1,0 +1,45 @@
+// מצב מסע: 5 שלבים מתגברים במרפסת
+export const STAGES = [
+  {
+    name: 'רגוע וחימום',
+    emoji: '🌙',
+    heat: 'calm',
+    rounds: 3,
+    desc: 'מתיישבים, מוזגים, צוחקים קצת.',
+    games: ['story', 'forehead', 'clock', 'vote', 'taboo'],
+  },
+  {
+    name: 'תחרותי ואגרסיבי',
+    emoji: '⚔️',
+    heat: 'comp',
+    rounds: 4,
+    desc: 'עכשיו זה אישי. רצפים, נקמות, בלי רחמים.',
+    games: ['taboo', 'typing', 'battleship', 'clock', 'forehead'],
+  },
+  {
+    name: 'כאוס שיכור',
+    emoji: '🌀',
+    heat: 'mix',
+    rounds: 4,
+    chaos: true,
+    desc: 'הפתעות בר כל שני סיבובים. הכול מעורבב.',
+    games: ['reverse', 'drawing', 'typing', 'twister', 'vote'],
+  },
+  {
+    name: 'קרוב ומפלירטט',
+    emoji: '💞',
+    heat: 'spicy',
+    rounds: 3,
+    desc: 'הכיסאות מתקרבים, התוכן מתחמם.',
+    games: ['vote', 'twister', 'drawing', 'story', 'reverse'],
+  },
+  {
+    name: 'סף רתיחה',
+    emoji: '🔥',
+    heat: 'spicy',
+    rounds: 4,
+    vouchers: true,
+    desc: 'מחרמן במרפסת + ציד שוברים לחדר: כל ניצחון = שובר לכספת.',
+    games: ['taboo', 'vote', 'twister', 'battleship', 'typing', 'clock'],
+  },
+];

@@ -1,0 +1,574 @@
+// שקט במרפסת — אפליקציה ראשית
+import { state, save, onChange, resetEvening, resetAll, gameMem } from './core/store.js';
+import { name, g, fill } from './core/gender.js';
+import { h, clear, btn, buzz, HAPTIC, overlay, sheet, confirmBox, toast, seg, switchEl } from './core/ui.js';
+import { draw as deckDraw, drawMany as deckDrawMany, pick } from './core/deck.js';
+import { settle, openWheel, INTENSITY, showPenalty } from './core/engine.js';
+import { STAGES } from './data/journey.js';
+import VOUCHERS from './data/vouchers.js';
+import { GAMES, byId } from './games/index.js';
+import { editPersonalList } from './games/forehead.js';
+
+const HEATS = [
+  ['calm', '😌 רגוע'],
+  ['comp', '⚔️ תחרותי'],
+  ['spicy', '🔥 מחרמן'],
+  ['mix', '🎲 ערבוב'],
+];
+
+const app = document.getElementById('app');
+const topbar = h('header', { class: 'topbar' });
+const navrow = h('nav', { class: 'navrow' });
+const main = h('main', { id: 'main' });
+clear(app);
+app.append(topbar, navrow, main);
+
+let current = null; // ctx של המשחק הפעיל
+let view = 'home';
+
+// ---------- חום / צבע ניאון ----------
+function effectiveHeat() {
+  if (state.mode === 'journey') return STAGES[state.journey.stage]?.heat || 'mix';
+  return state.heat || 'mix';
+}
+function applyHeat() {
+  document.body.dataset.heat = effectiveHeat();
+}
+
+// ---------- בר עליון ----------
+function renderTopbar() {
+  clear(topbar);
+  topbar.classList.toggle('hidden', !state.setupDone);
+  if (!state.setupDone) return;
+  const chip = (p) => {
+    const s = state.stats[p];
+    return h('button', { type: 'button', class: `chip-player p${p}`, 'aria-label': `מונים של ${name(p)}`, onclick: () => openAdjust(p) },
+      h('div', { class: 'nm' }, name(p)),
+      h('div', { class: 'ct' }, h('span', null, `🥤${s.sips}`), h('span', null, `🥃${s.shots}`), h('span', null, `🎟️${s.vouchers}`)));
+  };
+  topbar.append(chip(0), h('button', { type: 'button', class: 'btn-chaser', onclick: () => { buzz(HAPTIC.tap); openWheel(); } }, "🥃 צ'ייסר עכשיו"), chip(1));
+}
+
+function openAdjust(p) {
+  buzz(HAPTIC.tap);
+  const body = h('div', { class: 'stack' });
+  function render() {
+    clear(body);
+    body.append(h('h2', { class: 'center' }, h('span', { class: `who${p}` }, name(p)), ' — תיקון מונים'));
+    [['sips', '🥤 שלוקים'], ['shots', "🥃 צ'ייסרים"], ['vouchers', '🎟️ שוברים']].forEach(([k, label]) => {
+      body.append(h('div', { class: 'adj' },
+        h('span', null, label),
+        h('button', { type: 'button', class: 'btn sm', 'aria-label': `פחות ${label}`, onclick: () => { state.stats[p][k] = Math.max(0, state.stats[p][k] - 1); save(); buzz(HAPTIC.tap); render(); } }, '−'),
+        h('b', { class: 'val' }, String(state.stats[p][k])),
+        h('button', { type: 'button', class: 'btn sm', 'aria-label': `יותר ${label}`, onclick: () => { state.stats[p][k] += 1; save(); buzz(HAPTIC.tap); render(); } }, '+')));
+    });
+    body.append(btn('סגירה', () => o.close(), 'block'));
+  }
+  const o = sheet(body);
+  render();
+}
+
+document.addEventListener('stats-bump', (e) => {
+  renderTopbar();
+  const ps = new Set(e.detail || []);
+  ps.forEach((p) => {
+    const el = topbar.querySelector(`.chip-player.p${p}`);
+    if (el) {
+      el.classList.remove('bump');
+      void el.offsetWidth;
+      el.classList.add('bump');
+    }
+  });
+});
+onChange(() => {
+  renderTopbar();
+  renderNav();
+});
+
+// ---------- ניווט ----------
+function renderNav() {
+  clear(navrow);
+  navrow.classList.toggle('hidden', !state.setupDone || view === 'game');
+  if (!state.setupDone || view === 'game') { navrow.style.display = 'none'; return; }
+  navrow.style.display = '';
+  const total = state.stats[0].vouchers + state.stats[1].vouchers;
+  navrow.append(
+    h('button', { type: 'button', class: 'brand', style: { background: 'none', border: '0', color: 'inherit', font: 'inherit', fontWeight: '900', fontSize: '20px' }, onclick: () => go('home') }, 'שקט במרפסת 🌙'),
+    h('div', { class: 'navbtns' },
+      h('button', { type: 'button', class: 'iconbtn', onclick: () => go('vault') }, `🎟️ כספת${total ? ` (${total})` : ''}`),
+      h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'הגדרות', onclick: () => go('settings') }, '⚙️')),
+  );
+}
+
+function setFull(on) {
+  main.classList.toggle('full', !!on);
+  topbar.classList.toggle('hidden', !!on || !state.setupDone);
+  const shell = main.querySelector('.gshell');
+  if (shell) {
+    shell.querySelector('.ghead')?.classList.toggle('hidden', !!on);
+    shell.querySelector('.groot')?.classList.toggle('full', !!on);
+  }
+  let fab = document.querySelector('.fab-exit');
+  if (on && !fab) {
+    fab = h('button', { type: 'button', class: 'fab-exit', 'aria-label': 'יציאה מהמשחק', onclick: () => leaveGame() }, '✕');
+    document.body.append(fab);
+  } else if (!on && fab) fab.remove();
+}
+
+function stopGame() {
+  if (current) {
+    current.dispose();
+    current = null;
+  }
+  setFull(false);
+}
+
+async function leaveGame() {
+  if (current && current.busy) return;
+  stopGame();
+  go('home');
+}
+
+function go(v) {
+  if (view === 'game' && v !== 'game') stopGame();
+  view = v;
+  main.scrollTop = 0;
+  applyHeat();
+  renderNav();
+  renderTopbar();
+  if (v === 'setup') renderSetup();
+  else if (v === 'home') renderHome();
+  else if (v === 'vault') renderVault();
+  else if (v === 'settings') renderSettings();
+}
+
+// ---------- מסך פתיחה ----------
+function renderSetup() {
+  clear(main);
+  const n0 = h('input', { type: 'text', maxlength: '16', placeholder: 'השם שלו', value: state.players[0].name, autocomplete: 'off', enterkeyhint: 'next' });
+  const n1 = h('input', { type: 'text', maxlength: '16', placeholder: 'השם שלה', value: state.players[1].name, autocomplete: 'off', enterkeyhint: 'done' });
+  n0.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); n1.focus(); } });
+  n1.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); n1.blur(); } });
+  main.append(
+    h('div', { class: 'hero' },
+      h('img', { class: 'logo', src: './icons/icon.svg', alt: '' }),
+      h('h1', null, 'שקט במרפסת'),
+      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 10 מיני-משחקים, מתחיל רגוע ונגמר בסף רתיחה.')),
+    h('div', { class: 'card stack' },
+      h('label', { class: 'field' }, '🙋‍♂️ השם שלו', n0),
+      h('label', { class: 'field' }, '🙋‍♀️ השם שלה', n1),
+      h('div', { class: 'field' }, h('b', null, '🔥 עוצמת שתייה'), seg(INTENSITY, state.intensity, (v) => { state.intensity = v; save(); })),
+      h('p', { class: 'small muted' }, '🥤 כוס וודקה-בלו / בלאדי ו-🥃 צ\'ייסרים על השולחן. 💧 כוס מים ליד כל אחד — הלילה ארוך.')),
+    btn('יאללה למזוג 🥃', () => {
+      state.players[0].name = n0.value.trim().slice(0, 16);
+      state.players[1].name = n1.value.trim().slice(0, 16);
+      state.setupDone = true;
+      save();
+      buzz(HAPTIC.start);
+      requestWake();
+      go('home');
+    }, 'primary huge block'),
+  );
+}
+
+// ---------- בית ----------
+function gameCard(gm, onPick) {
+  return h('button', { type: 'button', class: 'gcard', onclick: () => { buzz(HAPTIC.tap); onPick(gm.id); } },
+    h('div', { class: 'em' }, gm.emoji),
+    h('div', { class: 'tt' }, gm.title),
+    h('div', { class: 'ds' }, gm.desc));
+}
+
+function renderHome() {
+  clear(main);
+  const tabs = h('div', { class: 'tabs seg' });
+  [['free', '🎲 משחק חופשי'], ['journey', '🧭 מסע']].forEach(([m, label]) => {
+    tabs.append(h('button', { type: 'button', class: state.mode === m ? 'on' : '', onclick: () => { state.mode = m; save(); buzz(HAPTIC.tap); go('home'); } }, label));
+  });
+  main.append(tabs);
+  if (state.mode === 'journey') renderJourney();
+  else renderFree();
+}
+
+function renderFree() {
+  const chips = h('div', { class: 'chips', style: { marginBottom: '12px' } });
+  HEATS.forEach(([k, label]) => {
+    chips.append(h('button', { type: 'button', class: `chip ${state.heat === k ? 'on' : ''}`, onclick: () => { state.heat = k; save(); buzz(HAPTIC.tap); go('home'); } }, label));
+  });
+  const grid = h('div', { class: 'grid' });
+  GAMES.forEach((gm) => grid.append(gameCard(gm, (id) => startGame(id))));
+  main.append(h('div', { class: 'small muted', style: { marginBottom: '6px' } }, 'רמת חום לתוכן:'), chips, grid);
+}
+
+function nextJourneyGame() {
+  const st = STAGES[state.journey.stage];
+  const opts = st.games.filter((id) => id !== state.journey.lastGame);
+  return pick(opts.length ? opts : st.games);
+}
+
+function renderJourney() {
+  const j = state.journey;
+  if (j.finished) {
+    main.append(h('div', { class: 'card glow stack center' },
+      h('div', { style: { fontSize: '56px' } }, '🔥🎟️🔥'),
+      h('h2', null, 'סיימתם את המסע!'),
+      h('p', null, 'המרפסת סגורה להערב. השוברים שאספתם מחכים בכספת — לממש בחדר.'),
+      btn('🎟️ לכספת', () => go('vault'), 'gold huge block'),
+      btn('🔁 מתחילים מסע חדש', () => { state.journey = { stage: 0, rounds: 0, finished: false, lastGame: null }; save(); go('home'); }, 'ghost block')));
+  }
+  const st = STAGES[j.stage];
+  if (!j.finished) {
+    main.append(h('div', { class: 'card glow stack' },
+      h('div', { class: 'small muted' }, `שלב ${j.stage + 1} מתוך ${STAGES.length}`),
+      h('h2', null, `${st.emoji} ${st.name}`),
+      h('p', { class: 'muted' }, st.desc),
+      h('div', { class: 'progress' }, h('i', { style: { width: `${Math.min(100, (j.rounds / st.rounds) * 100)}%` } })),
+      h('div', { class: 'small muted' }, `${j.rounds} מתוך ${st.rounds} סיבובים`),
+      btn('▶ הסיבוב הבא', () => startGame(nextJourneyGame()), 'primary huge block')));
+    const grid = h('div', { class: 'grid', style: { marginTop: '12px' } });
+    st.games.forEach((id) => grid.append(gameCard(byId[id], (gid) => startGame(gid))));
+    main.append(h('div', { class: 'small muted', style: { margin: '12px 0 6px' } }, 'או לבחור משחק מהשלב:'), grid);
+  }
+  const list = h('div', { class: 'stack', style: { marginTop: '16px' } });
+  STAGES.forEach((s, i) => {
+    const cls = `stage ${i === j.stage && !j.finished ? 'cur' : ''} ${i < j.stage || j.finished ? 'done' : ''}`;
+    list.append(h('button', { type: 'button', class: cls, onclick: () => {
+      state.journey = { stage: i, rounds: 0, finished: false, lastGame: null };
+      save();
+      buzz(HAPTIC.tap);
+      go('home');
+    } },
+    h('div', { class: 'num' }, s.emoji),
+    h('div', null, h('div', { class: 'st' }, `${i + 1}. ${s.name}`), h('div', { class: 'small muted' }, s.desc))));
+  });
+  main.append(h('div', { class: 'small muted', style: { marginTop: '16px' } }, 'כל השלבים פתוחים — אפשר לקפוץ:'), list);
+}
+
+function journeyAdvance(gameId) {
+  if (state.mode !== 'journey' || state.journey.finished) return null;
+  const j = state.journey;
+  j.lastGame = gameId;
+  j.rounds += 1;
+  const st = STAGES[j.stage];
+  if (j.rounds < st.rounds) { save(); return null; }
+  if (j.stage < STAGES.length - 1) {
+    j.stage += 1;
+    j.rounds = 0;
+    j.lastGame = null;
+    save();
+    applyHeat();
+    return 'up';
+  }
+  j.finished = true;
+  save();
+  return 'done';
+}
+
+function celebrate(kind) {
+  return new Promise((resolve) => {
+    const st = STAGES[state.journey.stage];
+    buzz(HAPTIC.start);
+    const o = overlay([
+      h('div', { class: 'surprise-em' }, kind === 'done' ? '🏁' : st.emoji),
+      h('div', { class: 'pen-title' }, kind === 'done' ? 'סוף המסע!' : 'עליתם שלב!'),
+      h('h2', { class: 'center' }, kind === 'done' ? 'סף רתיחה — הושג 🔥' : `שלב ${state.journey.stage + 1}: ${st.name}`),
+      h('p', { class: 'center' }, kind === 'done' ? 'הכספת מלאה בשוברים. לכו לממש.' : st.desc),
+      btn('יאללה ▶', () => { o.close(); resolve(); }, 'primary huge block'),
+    ], { cls: 'penalty surprise' });
+  });
+}
+
+// ---------- מעטפת משחק ----------
+function makeCtx(gm, root) {
+  const listeners = [];
+  const timers = new Set();
+  const intervals = new Set();
+  const rafs = new Set();
+  const cleanups = [];
+  const mem = gameMem(gm.id);
+  const journey = state.mode === 'journey';
+  const ctx = {
+    id: gm.id,
+    root,
+    alive: true,
+    busy: false,
+    mem,
+    heat: effectiveHeat(),
+    on(target, type, fn, opts) {
+      target.addEventListener(type, fn, opts);
+      listeners.push({ target, type, fn, opts });
+    },
+    offAll(target) {
+      for (let i = listeners.length - 1; i >= 0; i--) {
+        const l = listeners[i];
+        if (!target || l.target === target) {
+          l.target.removeEventListener(l.type, l.fn, l.opts);
+          listeners.splice(i, 1);
+        }
+      }
+    },
+    timeout(fn, ms) {
+      const id = setTimeout(() => { timers.delete(id); if (ctx.alive) fn(); }, ms);
+      timers.add(id);
+      return id;
+    },
+    interval(fn, ms) {
+      const id = setInterval(() => { if (ctx.alive) fn(); }, ms);
+      intervals.add(id);
+      return id;
+    },
+    raf(fn) {
+      const id = requestAnimationFrame((t) => { rafs.delete(id); if (ctx.alive) fn(t); });
+      rafs.add(id);
+      return id;
+    },
+    addCleanup(fn) { cleanups.push(fn); },
+    dispose() {
+      if (!ctx.alive) return;
+      ctx.alive = false;
+      ctx.offAll();
+      timers.forEach((id) => clearTimeout(id));
+      intervals.forEach((id) => clearInterval(id));
+      rafs.forEach((id) => cancelAnimationFrame(id));
+      timers.clear();
+      intervals.clear();
+      rafs.clear();
+      cleanups.splice(0).forEach((fn) => { try { fn(); } catch (e) { console.warn(e); } });
+    },
+    debugCounts() { return { listeners: listeners.length, timers: timers.size, intervals: intervals.size, rafs: rafs.size }; },
+    draw: (key, items) => deckDraw(key, items, ctx.heat),
+    drawHeat: (key, items, heat) => deckDraw(key, items, heat),
+    drawMany: (key, items, n) => deckDrawMany(key, items, ctx.heat, n),
+    starter() {
+      mem.starter = mem.starter == null ? (Math.random() < 0.5 ? 0 : 1) : 1 - mem.starter;
+      save();
+      return mem.starter;
+    },
+    saveMem: () => save(),
+    setFull,
+    exit: () => leaveGame(),
+    async drink(result) {
+      if (!ctx.alive) return;
+      ctx.busy = true;
+      try { await settle(result, { round: false, journey }); } finally { ctx.busy = false; }
+    },
+    async finish(result) {
+      if (!ctx.alive || ctx.finished) return;
+      ctx.finished = true;
+      ctx.busy = true;
+      ctx.offAll();
+      setFull(false);
+      try {
+        await settle(result, { round: true, journey });
+      } finally {
+        ctx.busy = false;
+      }
+      const adv = journey ? journeyAdvance(gm.id) : null;
+      if (adv) await celebrate(adv);
+      if (ctx.alive) endScreen(gm, result, adv);
+    },
+  };
+  return ctx;
+}
+
+function startGame(id) {
+  const gm = byId[id];
+  if (!gm) return;
+  stopGame();
+  view = 'game';
+  applyHeat();
+  renderNav();
+  renderTopbar();
+  clear(main);
+  main.scrollTop = 0;
+  const groot = h('div', { class: 'groot' });
+  const shell = h('div', { class: 'gshell' },
+    h('div', { class: 'ghead' },
+      h('span', { style: { fontSize: '26px' } }, gm.emoji),
+      h('span', { class: 'tt' }, gm.title),
+      h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'יציאה מהמשחק', onclick: () => leaveGame() }, '✕ יציאה')),
+    groot);
+  main.append(shell);
+  current = makeCtx(gm, groot);
+  requestWake();
+  try {
+    gm.start(current);
+  } catch (e) {
+    console.error(e);
+    clear(groot);
+    groot.append(h('div', { class: 'card center' }, h('h2', null, 'אופס 😵'), h('p', null, 'המשחק נתקע. אפשר לנסות שוב או לבחור משחק אחר.')), btn('חזרה', () => leaveGame(), 'primary block'));
+  }
+}
+
+function endScreen(gm, result, adv) {
+  const root = current?.root;
+  if (!root) return;
+  clear(root);
+  const journey = state.mode === 'journey' && !state.journey.finished;
+  root.append(
+    h('div', { class: 'card glow stack center' },
+      h('div', { style: { fontSize: '48px' } }, gm.emoji),
+      h('h2', null, 'הסיבוב נגמר'),
+      result?.title ? h('p', { class: 'muted' }, result.title) : null,
+      journey ? h('div', { class: 'small muted' }, `${STAGES[state.journey.stage].emoji} ${STAGES[state.journey.stage].name} · ${state.journey.rounds}/${STAGES[state.journey.stage].rounds}`) : null),
+    journey ? btn('▶ המשחק הבא במסע', () => startGame(nextJourneyGame()), 'primary huge block') : null,
+    adv === 'done' ? btn('🎟️ לכספת השוברים', () => go('vault'), 'gold huge block') : null,
+    btn(`🔁 עוד סיבוב של ${gm.title}`, () => startGame(gm.id), `${journey ? '' : 'primary huge '}block`),
+    btn('🎮 משחק אחר', () => go('home'), 'ghost block'),
+  );
+}
+
+// ---------- כספת שוברים ----------
+function renderVault() {
+  clear(main);
+  main.append(h('h2', null, '🎟️ כספת השוברים לחדר'), h('p', { class: 'muted small' }, 'כל שובר שהרווחתם במרפסת נשמר כאן. מממשים כשנכנסים פנימה.'));
+  [0, 1].forEach((p) => {
+    const n = state.stats[p].vouchers;
+    main.append(h('div', { class: 'card stack' },
+      h('div', { class: 'row' }, h('b', { class: `who${p}`, style: { flex: '1' } }, name(p)), h('span', { class: 'pill' }, `🎟️ ${n}`)),
+      n > 0
+        ? btn('לממש שובר 🎟️', () => redeem(p), 'gold block')
+        : h('div', { class: 'small muted' }, `עוד אין שוברים. ${g(p, 'תנצח', 'תנצחי')} בשלב "סף רתיחה" או במשחקים כדי לאסוף.`)));
+  });
+  if (state.redeemed.length) {
+    const list = h('div', { class: 'list' });
+    state.redeemed.slice().reverse().forEach((r) => list.append(h('div', { class: 'list-item' }, h('span', null, h('b', { class: `who${r.p}` }, name(r.p)), ` · ${r.t}`))));
+    main.append(h('h3', { style: { marginTop: '16px' } }, 'מומשו הערב'), list);
+  }
+}
+
+function redeem(p) {
+  if (state.stats[p].vouchers <= 0) return;
+  const v = deckDraw('vouchers', VOUCHERS, 'mix');
+  const text = fill(v.t);
+  state.stats[p].vouchers -= 1;
+  state.redeemed.push({ p, t: text, at: Date.now() });
+  save();
+  buzz(HAPTIC.start);
+  const o = overlay([
+    h('div', { class: 'voucher stack' },
+      h('div', { class: 'small' }, `שובר של ${name(p)} → ל${name(1 - p)}`),
+      h('div', { class: 'vt' }, text),
+      h('div', { class: 'small muted' }, 'תקף הלילה בחדר בלבד 😉')),
+    btn('סגור ✔', () => { o.close(); renderVault(); }, 'primary huge block'),
+  ], { cls: 'penalty surprise' });
+}
+
+// ---------- הגדרות ----------
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvt = e;
+  if (view === 'settings') renderSettings();
+});
+
+function renderSettings() {
+  clear(main);
+  const n0 = h('input', { type: 'text', maxlength: '16', value: state.players[0].name, placeholder: 'השם שלו', autocomplete: 'off' });
+  const n1 = h('input', { type: 'text', maxlength: '16', value: state.players[1].name, placeholder: 'השם שלה', autocomplete: 'off' });
+  const saveNames = () => {
+    state.players[0].name = n0.value.trim().slice(0, 16);
+    state.players[1].name = n1.value.trim().slice(0, 16);
+    save();
+  };
+  n0.addEventListener('change', saveNames);
+  n1.addEventListener('change', saveNames);
+  const row = (label, el) => h('div', { class: 'toggle' }, h('span', null, label), el);
+  main.append(
+    h('h2', null, '⚙️ הגדרות'),
+    h('div', { class: 'card stack' },
+      h('label', { class: 'field' }, '🙋‍♂️ השם שלו', n0),
+      h('label', { class: 'field' }, '🙋‍♀️ השם שלה', n1),
+      h('div', { class: 'field' }, h('b', null, '🔥 עוצמת שתייה'), seg(INTENSITY, state.intensity, (v) => { state.intensity = v; save(); })),
+      row('📳 רטט', switchEl(state.vibrate, (v) => { state.vibrate = v; save(); if (v) buzz(HAPTIC.ok); }))),
+    h('div', { class: 'card stack' },
+      btn(`📝 הרשימה האישית ל"על המצח" (${state.foreheadCustom.length})`, () => {
+        const box = h('div', { class: 'stack' });
+        const o = sheet(box);
+        editPersonalList(box, () => { o.close(); renderSettings(); });
+        o.onclose = () => renderSettings();
+      }, 'block'),
+      installEvt ? btn('📲 התקנה למסך הבית', async () => {
+        const e = installEvt;
+        installEvt = null;
+        try { await e.prompt(); await e.userChoice; } catch { /* */ }
+        renderSettings();
+      }, 'block') : h('p', { class: 'small muted' }, '📲 להתקנה: בתפריט של כרום ⋮ ← "הוספה למסך הבית".')),
+    h('div', { class: 'card stack' },
+      btn('🌙 איפוס ערב חדש', async () => {
+        if (await confirmBox('לאפס את הערב? המונים, השוברים וההתקדמות במסע יתאפסו. השמות וההגדרות נשמרים.', 'כן, ערב חדש', 'ביטול')) {
+          resetEvening();
+          toast('ערב חדש התחיל 🌙');
+          go('home');
+        }
+      }, 'primary block'),
+      btn('🧨 איפוס מלא (כולל שמות ורשימה אישית)', async () => {
+        if (await confirmBox('למחוק הכול ולהתחיל מאפס?', 'כן, למחוק', 'ביטול')) {
+          resetAll();
+          go('setup');
+        }
+      }, 'ghost block')),
+    h('p', { class: 'small muted center' }, 'שקט במרפסת · שותים באחריות, ושום נהיגה הלילה 🚕'),
+  );
+}
+
+// ---------- Android: Wake Lock, מקלדת, תפריט לחיצה ארוכה ----------
+let wakeLock = null;
+async function requestWake() {
+  try {
+    if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || wakeLock) return;
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch {
+    wakeLock = null;
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') requestWake();
+});
+document.addEventListener('pointerdown', () => { if (!wakeLock) requestWake(); }, { passive: true });
+
+document.addEventListener('contextmenu', (e) => {
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+  e.preventDefault();
+});
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+function onViewport() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const kb = vv.height < window.innerHeight * 0.82;
+  document.body.classList.toggle('kb', kb);
+  if (kb) document.body.style.setProperty('--app-h', `${Math.round(vv.height)}px`);
+  else document.body.style.removeProperty('--app-h');
+  const a = document.activeElement;
+  if (kb && a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) {
+    setTimeout(() => a.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
+  }
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', onViewport);
+  window.visualViewport.addEventListener('scroll', onViewport);
+}
+
+// ---------- Service Worker ----------
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+// ---------- דיבאג (לבדיקות) ----------
+window.__shaketDebug = {
+  get ctx() { return current; },
+  get view() { return view; },
+  state,
+  go,
+  startGame,
+  showPenalty,
+};
+
+// ---------- הפעלה ----------
+document.body.classList.add('ready');
+go(state.setupDone ? 'home' : 'setup');

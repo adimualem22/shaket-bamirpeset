@@ -1,0 +1,80 @@
+// Service Worker קליל: שומר את כל האפליקציה במטמון לעבודה גם בלי רשת
+const VERSION = 'shaket-v1.0.0';
+const ASSETS = [
+  './',
+  './css/styles.css',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon.svg',
+  './index.html',
+  './js/app.js',
+  './js/core/deck.js',
+  './js/core/engine.js',
+  './js/core/gender.js',
+  './js/core/store.js',
+  './js/core/ui.js',
+  './js/data/drawing.js',
+  './js/data/forehead.js',
+  './js/data/journey.js',
+  './js/data/reverse.js',
+  './js/data/story.js',
+  './js/data/taboo.js',
+  './js/data/typing.js',
+  './js/data/vote.js',
+  './js/data/vouchers.js',
+  './js/games/battleship.js',
+  './js/games/clock.js',
+  './js/games/drawing.js',
+  './js/games/forehead.js',
+  './js/games/index.js',
+  './js/games/reverse.js',
+  './js/games/story.js',
+  './js/games/taboo.js',
+  './js/games/twister.js',
+  './js/games/typing.js',
+  './js/games/vote.js',
+  './manifest.json',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (req.mode === 'navigate') {
+    e.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(VERSION).then((c) => c.put('./index.html', copy));
+          return res;
+        })
+        .catch(() => caches.match('./index.html', { ignoreSearch: true })),
+    );
+    return;
+  }
+  // stale-while-revalidate
+  e.respondWith(
+    caches.open(VERSION).then((cache) => cache.match(req, { ignoreSearch: true }).then((hit) => {
+      const net = fetch(req)
+        .then((res) => {
+          if (res && res.ok) cache.put(req, res.clone());
+          return res;
+        })
+        .catch(() => hit);
+      return hit || net;
+    })),
+  );
+});
