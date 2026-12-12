@@ -1,6 +1,7 @@
 // עזרי ממשק: יצירת אלמנטים, רטט, חלונות, טיימר שקט, העברת טלפון
 import { state } from './store.js';
 import { name, g } from './gender.js';
+import { sfx } from './sfx.js';
 
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -28,15 +29,7 @@ export function clear(el) {
   return el;
 }
 
-// רטט אנדרואיד (אפשר להשתיק בהגדרות)
-export function buzz(pattern = 12) {
-  if (!state.vibrate) return;
-  try {
-    if (navigator.vibrate) navigator.vibrate(pattern);
-  } catch {
-    /* לא נתמך */
-  }
-}
+// רטט אנדרואיד + צליל (כל אחד אפשר להשתיק בהגדרות)
 export const HAPTIC = {
   tap: 10,
   ok: [18, 40, 18],
@@ -45,6 +38,19 @@ export const HAPTIC = {
   shot: [40, 40, 160],
   start: 30,
 };
+function soundFor(pattern) {
+  for (const k of Object.keys(HAPTIC)) if (HAPTIC[k] === pattern) return k;
+  return pattern === 8 ? 'tick' : 'tap';
+}
+export function buzz(pattern = 12) {
+  sfx(soundFor(pattern));
+  if (!state.vibrate) return;
+  try {
+    if (navigator.vibrate) navigator.vibrate(pattern);
+  } catch {
+    /* לא נתמך */
+  }
+}
 
 export function playerSpan(i) {
   return h('span', { class: `who${i}` }, name(i));

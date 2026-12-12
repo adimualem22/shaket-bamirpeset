@@ -2,6 +2,7 @@
 import { h, clear, btn, buzz, HAPTIC, passPhone, playerSpan, makeTimer } from '../core/ui.js';
 import { name, g } from '../core/gender.js';
 import PHRASES from '../data/reverse.js';
+import { holdSfx } from '../core/sfx.js';
 
 const MAX_REC_SEC = 7;
 const VOLUME = 0.35; // ווליום נמוך — מצמידים לאוזן
@@ -64,6 +65,8 @@ export default {
   title: 'הקלטה הפוכה',
   desc: 'לוחשים משפט, שומעים אותו הפוך ומנסים לחקות',
   start(ctx) {
+    holdSfx(true);
+    ctx.addCleanup(() => holdSfx(false));
     const A = ctx.starter();
     const B = 1 - A;
     const phrase = ctx.draw('reverse', PHRASES).t;

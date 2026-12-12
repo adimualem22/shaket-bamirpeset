@@ -6,6 +6,7 @@ import { draw as deckDraw, drawMany as deckDrawMany, pick } from './core/deck.js
 import { settle, openWheel, INTENSITY, showPenalty } from './core/engine.js';
 import { STAGES } from './data/journey.js';
 import VOUCHERS from './data/vouchers.js';
+import { sfx } from './core/sfx.js';
 import { GAMES, byId } from './games/index.js';
 import { editPersonalList } from './games/forehead.js';
 
@@ -96,6 +97,7 @@ function renderNav() {
     h('button', { type: 'button', class: 'brand', style: { background: 'none', border: '0', color: 'inherit', font: 'inherit', fontWeight: '900', fontSize: '20px' }, onclick: () => go('home') }, 'שקט במרפסת 🌙'),
     h('div', { class: 'navbtns' },
       h('button', { type: 'button', class: 'iconbtn', onclick: () => go('vault') }, `🎟️ כספת${total ? ` (${total})` : ''}`),
+      h('button', { type: 'button', class: 'iconbtn', 'aria-label': state.sound ? 'להשתיק צלילים' : 'להפעיל צלילים', onclick: () => toggleSound() }, state.sound ? '🔔' : '🔕'),
       h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'הגדרות', onclick: () => go('settings') }, '⚙️')),
   );
 }
@@ -536,6 +538,19 @@ function showVoucher(p, text, own) {
   ], { cls: 'penalty surprise' });
 }
 
+// ---------- צלילים ----------
+function setSound(v) {
+  state.sound = !!v;
+  save();
+  renderNav();
+  if (state.sound) sfx('ok');
+  toast(state.sound ? '🔔 צלילים פועלים' : '🔕 מצב שקט');
+}
+function toggleSound() {
+  setSound(!state.sound);
+  if (view === 'settings') renderSettings();
+}
+
 // ---------- הגדרות ----------
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -562,7 +577,9 @@ function renderSettings() {
       h('label', { class: 'field' }, '🙋‍♂️ השם שלו', n0),
       h('label', { class: 'field' }, '🙋‍♀️ השם שלה', n1),
       h('div', { class: 'field' }, h('b', null, '🔥 עוצמת שתייה'), seg(INTENSITY, state.intensity, (v) => { state.intensity = v; save(); })),
-      row('📳 רטט', switchEl(state.vibrate, (v) => { state.vibrate = v; save(); if (v) buzz(HAPTIC.ok); }))),
+      row('📳 רטט', switchEl(state.vibrate, (v) => { state.vibrate = v; save(); if (v) buzz(HAPTIC.ok); })),
+      h('div', { class: 'field' }, h('b', null, '🔔 צלילים'), seg([[false, '🔕 שקט'], [true, '🔔 עם צלילים']], state.sound, (v) => setSound(v))),
+      h('div', { class: 'small muted' }, 'עם צלילים: צלצול בסוף טיימר, צליל לניצחון, לעונש ולצ׳ייסר. במשחק ההקלטה ההפוכה הצלילים תמיד כבויים כדי שלא ייכנסו להקלטה.')),
     h('div', { class: 'card stack' },
       btn(`📝 הרשימה האישית ל"על המצח" (${state.foreheadCustom.length})`, () => {
         const box = h('div', { class: 'stack' });
