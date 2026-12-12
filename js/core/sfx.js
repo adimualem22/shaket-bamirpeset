@@ -62,3 +62,8 @@ export function sfx(name) {
 
 // הדלקה ראשונה של ההקשר נעשית מתוך לחיצה (דרישת דפדפן)
 document.addEventListener('pointerdown', () => { if (state.sound) ctx(); }, { passive: true });
+
+// צליל בודד (סיימון, פצצה וכו')
+export function tone(freq, dur = 0.25, type = 'sine', gain = 0.16) {
+  tones([[freq, 0, dur, type, gain]]);
+}

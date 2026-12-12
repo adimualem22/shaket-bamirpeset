@@ -1,4 +1,4 @@
-// רישום 10 המיני-משחקים — בדיוק אלה, בלי תוספות
+// רישום 17 המיני-משחקים: 10 המקוריים ו-7 שנוספו
 import reverse from './reverse.js';
 import story from './story.js';
 import clock from './clock.js';
@@ -9,6 +9,14 @@ import twister from './twister.js';
 import typing from './typing.js';
 import vote from './vote.js';
 import battleship from './battleship.js';
+import bomb from './bomb.js';
+import reflex from './reflex.js';
+import simon from './simon.js';
+import knowme from './knowme.js';
+import trivia from './trivia.js';
+import sprint from './sprint.js';
+import nolaugh from './nolaugh.js';
 
-export const GAMES = [reverse, story, clock, forehead, taboo, drawing, twister, typing, vote, battleship];
+export const GAMES = [reverse, story, clock, forehead, taboo, drawing, twister, typing, vote, battleship,
+  bomb, reflex, simon, knowme, trivia, sprint, nolaugh];
 export const byId = Object.fromEntries(GAMES.map((gm) => [gm.id, gm]));

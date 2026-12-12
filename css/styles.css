@@ -524,3 +524,35 @@ button:disabled { opacity: .45; }
 
 /* שוברים שכתבתם */
 .voucher-chips .chip, .chips .chip.vc { white-space: normal; text-align: start; line-height: 1.35; }
+
+/* ---------- המשחקים החדשים ---------- */
+.bomb { min-height: 70vh; justify-content: center; gap: 18px; }
+.bomb-icon { font-size: 110px; line-height: 1; transition: transform .1s; }
+.bomb-icon.beat { animation: beat .18s ease-out; }
+.bomb-icon.boom { animation: boom .7s ease-out forwards; }
+.bomb-who { font-size: 30px; font-weight: 900; }
+.bomb-pass { min-height: 120px; font-size: 26px; }
+@keyframes beat { 40% { transform: scale(1.18); filter: drop-shadow(0 0 18px var(--bad)); } }
+@keyframes boom { 30% { transform: scale(2.2) rotate(-8deg); opacity: 1; } 100% { transform: scale(3); opacity: 0; } }
+
+.simon { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: min(86vw, 360px); margin: 14px auto; }
+.simon-pad { aspect-ratio: 1; border-radius: 22px; border: 0; opacity: .38; transition: opacity .08s, transform .08s, box-shadow .08s; touch-action: manipulation; }
+.simon-pad.green { background: #22c55e; }
+.simon-pad.red { background: #ef4444; }
+.simon-pad.yellow { background: #facc15; }
+.simon-pad.blue { background: #3b82f6; }
+.simon-pad.lit, .simon-pad:active { opacity: 1; transform: scale(1.04); box-shadow: 0 0 34px currentColor; }
+.simon-pad.hint { opacity: 1; outline: 4px dashed #fff; outline-offset: 4px; }
+
+.reflex-st { font-size: 26px; font-weight: 900; }
+.split.reflex { transition: background .05s; }
+.split.reflex.go { background: color-mix(in srgb, var(--good) 55%, #000); }
+.split.reflex.decoy { background: color-mix(in srgb, var(--gold) 55%, #000); }
+
+.knowme-opt { min-height: 58px; font-size: 18px; }
+.trivia-bets { flex-wrap: nowrap; }
+.trivia-bet { min-height: 64px; font-size: 26px; font-weight: 900; }
+
+.sprint-letter { font-size: 96px; font-weight: 900; line-height: 1; color: var(--gold); }
+.sprint-letter.small { font-size: 34px; }
+.sprint-head { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 20px; font-weight: 800; }
