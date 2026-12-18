@@ -1,5 +1,5 @@
 // Service Worker קליל: שומר את כל האפליקציה במטמון לעבודה גם בלי רשת
-const VERSION = 'shaket-v1.4.0';
+const VERSION = 'shaket-v1.5.0';
 const ASSETS = [
   './',
   './css/styles.css',
@@ -8,6 +8,7 @@ const ASSETS = [
   './icons/icon.svg',
   './index.html',
   './js/app.js',
+  './js/core/custom.js',
   './js/core/deck.js',
   './js/core/engine.js',
   './js/core/gender.js',
@@ -32,7 +33,9 @@ const ASSETS = [
   './js/data/vouchers.js',
   './js/games/battleship.js',
   './js/games/bottle.js',
+  './js/games/balloon.js',
   './js/games/bomb.js',
+  './js/games/changed.js',
   './js/games/clock.js',
   './js/games/drawing.js',
   './js/games/forehead.js',
@@ -41,13 +44,16 @@ const ASSETS = [
   './js/games/nolaugh.js',
   './js/games/reflex.js',
   './js/games/reverse.js',
+  './js/games/rhythm.js',
   './js/games/safe.js',
   './js/games/simon.js',
   './js/games/sprint.js',
   './js/games/steady.js',
   './js/games/story.js',
   './js/games/taboo.js',
+  './js/games/tower.js',
   './js/games/trivia.js',
+  './js/games/truths.js',
   './js/games/twister.js',
   './js/games/typing.js',
   './js/games/vote.js',

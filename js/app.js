@@ -9,7 +9,8 @@ import VOUCHERS from './data/vouchers.js';
 import { sfx } from './core/sfx.js';
 import { GAMES, byId } from './games/index.js';
 import { editPersonalList } from './games/forehead.js';
-import { nightSummary, fmtDuration } from './core/summary.js';
+import { nightSummary, fmtDuration, rivalryTable, balancePick } from './core/summary.js';
+import { editCustomContent, customCount } from './core/custom.js';
 
 const HEATS = [
   ['calm', '😌 רגוע'],
@@ -157,7 +158,7 @@ function renderSetup() {
     h('div', { class: 'hero' },
       h('img', { class: 'logo', src: './icons/icon.svg', alt: '' }),
       h('h1', null, 'שקט במרפסת'),
-      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 20 מיני-משחקים, מתחיל רגוע ונגמר בסף רתיחה.')),
+      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 25 מיני-משחקים, מתחיל רגוע ונגמר בסף רתיחה.')),
     h('div', { class: 'card stack' },
       h('label', { class: 'field' }, '🙋‍♂️ השם שלו', n0),
       h('label', { class: 'field' }, '🙋‍♀️ השם שלה', n1),
@@ -207,8 +208,16 @@ function renderFree() {
 function nextJourneyGame() {
   const st = STAGES[state.journey.stage];
   const opts = st.games.filter((id) => id !== state.journey.lastGame);
-  return pick(opts.length ? opts : st.games);
+  const list = opts.length ? opts : st.games;
+  // מאזן חכם: מי שמפגר מקבל משחק שהוא חזק בו
+  const bal = balancePick(list, state.log, state.rivalry?.gameWins);
+  if (bal && Math.random() < 0.7) {
+    pendingNote = `⚖️ מאזן חכם: ${name(bal.p)} ${g(bal.p, 'מפגר', 'מפגרת')} הערב, אז בחרתי משחק ש${g(bal.p, 'הוא', 'היא')} ${g(bal.p, 'חזק', 'חזקה')} בו`;
+    return bal.id;
+  }
+  return pick(list);
 }
+let pendingNote = null;
 
 function renderJourney() {
   const j = state.journey;
@@ -396,6 +405,7 @@ function startGame(id) {
   main.append(shell);
   current = makeCtx(gm, groot);
   requestWake();
+  if (pendingNote) { toast(pendingNote, 3800); pendingNote = null; }
   try {
     gm.start(current);
   } catch (e) {
@@ -429,6 +439,13 @@ function logGame(id, winner) {
   if (!Array.isArray(state.log)) state.log = [];
   if (!state.nightStart) state.nightStart = Date.now();
   state.log.push({ g: id, w: winner === 0 || winner === 1 ? winner : null, t: Date.now() });
+  if (winner === 0 || winner === 1) {
+    if (!state.rivalry || typeof state.rivalry !== 'object') state.rivalry = { nights: [], gameWins: {} };
+    if (!state.rivalry.gameWins) state.rivalry.gameWins = {};
+    const gw = state.rivalry.gameWins[id] || [0, 0];
+    gw[winner] += 1;
+    state.rivalry.gameWins[id] = gw;
+  }
   if (state.log.length > 400) state.log.splice(0, state.log.length - 400);
   save();
 }
@@ -441,7 +458,13 @@ function summaryText(s) {
   if (s.camel != null) lines.push(`🐪 ${g(s.camel, 'הגמל', 'הגמלה')} של הערב: ${name(s.camel)}`);
   [0, 1].forEach((p) => lines.push(`${name(p)}: 🥤${s.stats[p].sips} 🥃${s.stats[p].shots} 🎟️${s.stats[p].vouchers}`));
   if (s.favorite) lines.push(`🎮 המשחק של הערב: ${byId[s.favorite[0]]?.title || s.favorite[0]} (${s.favorite[1]} פעמים)`);
+  const r = rivalryNow(s);
+  if (r.total > 1) lines.push(`⚔️ טבלת היריבות: ${name(0)} ${r.nights[0]} · ${name(1)} ${r.nights[1]}${r.ties ? ` · תיקו ${r.ties}` : ''} (מתוך ${r.total} ערבים)`);
   return lines.join('\n');
+}
+
+function rivalryNow(s) {
+  return rivalryTable(state.rivalry, s.games ? { champ: s.champ } : null);
 }
 
 function openSummary() {
@@ -465,6 +488,13 @@ function openSummary() {
     s.camel != null ? h('div', { class: 'pen-note' }, `🐪 ${name(s.camel)} ${g(s.camel, 'הגמל', 'הגמלה')} של הערב, הכי הרבה שתייה`) : null,
     s.favorite ? h('div', { class: 'pen-note' }, `🎮 המשחק של הערב: ${gname(s.favorite[0])}, ${s.favorite[1]} פעמים`) : null,
   );
+  const rv = rivalryNow(s);
+  if (rv.total > 1) {
+    const lead = rv.nights[0] === rv.nights[1] ? null : (rv.nights[0] > rv.nights[1] ? 0 : 1);
+    body.append(h('div', { class: 'pen-note' },
+      `⚔️ טבלת היריבות (${rv.total} ערבים, כולל הערב): ${name(0)} ${rv.nights[0]} · ${name(1)} ${rv.nights[1]}${rv.ties ? ` · תיקו ${rv.ties}` : ''}`,
+      lead == null ? ' · שוויון, הכול פתוח' : ` · ${name(1 - lead)}, יש על מה לנקום 😈`));
+  }
   [0, 1].forEach((p) => {
     const st = s.stats[p];
     body.append(h('div', { class: `pen-player p${p}` },
@@ -651,6 +681,7 @@ function renderSettings() {
       h('label', { class: 'field' }, '🙋‍♀️ השם שלה', n1),
       h('div', { class: 'field' }, h('b', null, '🔥 עוצמת שתייה'), seg(INTENSITY, state.intensity, (v) => { state.intensity = v; save(); })),
       row('📳 רטט', switchEl(state.vibrate, (v) => { state.vibrate = v; save(); if (v) buzz(HAPTIC.ok); })),
+      row('💧 הפסקת מים כל 6 סיבובים', switchEl(state.water !== false, (v) => { state.water = v; state.nextWater = 0; save(); })),
       h('div', { class: 'field' }, h('b', null, '🔔 צלילים'), seg([[false, '🔕 שקט'], [true, '🔔 עם צלילים']], state.sound, (v) => setSound(v))),
       h('div', { class: 'small muted' }, 'עם צלילים: צלצול בסוף טיימר, צליל לניצחון, לעונש ולצ׳ייסר. במשחק ההקלטה ההפוכה הצלילים תמיד כבויים כדי שלא ייכנסו להקלטה.')),
     h('div', { class: 'card stack' },
@@ -658,6 +689,12 @@ function renderSettings() {
         const box = h('div', { class: 'stack' });
         const o = sheet(box);
         editPersonalList(box, () => { o.close(); renderSettings(); });
+        o.onclose = () => renderSettings();
+      }, 'block'),
+      btn(`✍️ התוכן שלנו: טאבו, משימות ושאלות (${customCount()})`, () => {
+        const box = h('div', { class: 'stack' });
+        const o = sheet(box);
+        editCustomContent(box, () => { o.close(); renderSettings(); });
         o.onclose = () => renderSettings();
       }, 'block'),
       installEvt ? btn('📲 התקנה למסך הבית', async () => {

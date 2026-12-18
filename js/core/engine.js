@@ -1,5 +1,6 @@
 // מנוע השתייה: עוצמה, רצפים, מסך "שתו!", הפתעות בר, גלגל עונש
 import { state, save } from './store.js';
+import { waterDue } from './summary.js';
 import { name, g } from './gender.js';
 import { h, clear, overlay, buzz, HAPTIC, btn } from './ui.js';
 import { pick } from './deck.js';
@@ -215,6 +216,21 @@ export async function runSurprise() {
   await showPenalty({ entries, title: s.text, bigTitle: 'הפתעת בר! 🎉', emoji: s.em, cls: 'penalty surprise' });
 }
 
+// הפסקת מים: בלי שתייה, כדי שהערב יחזיק עד השלב החם
+const WATER_IDEAS = [
+  'כוס מים לכל אחד, עד הסוף. הגוף יודה לכם בבוקר.',
+  'כוס מים ונשנוש קטן: משהו מלוח, פרי או קצת אגוזים.',
+  'מים עם קרח ולימון, ושתי דקות להתמתח במרפסת.',
+  'כוס מים לכל אחד, ומי שמסיים ראשון בוחר את המשחק הבא.',
+];
+let lastWater = -1;
+export async function waterBreak() {
+  let i = Math.floor(Math.random() * WATER_IDEAS.length);
+  if (i === lastWater) i = (i + 1) % WATER_IDEAS.length;
+  lastWater = i;
+  await showPenalty({ entries: [], title: WATER_IDEAS[i], bigTitle: 'הפסקת מים 💧', emoji: '💧', cls: 'penalty surprise' });
+}
+
 function surpriseGap() {
   if (state.mode === 'journey' && STAGES[state.journey.stage]?.chaos) return 2;
   return Math.random() < 0.5 ? 3 : 4;
@@ -228,10 +244,19 @@ export async function settle(result, { round = true, journey = false } = {}) {
   if (round) {
     state.rounds += 1;
     if (!state.nextSurprise || state.nextSurprise < state.rounds) state.nextSurprise = state.rounds + surpriseGap();
+    let surprised = false;
     if (state.rounds >= state.nextSurprise) {
       state.nextSurprise = state.rounds + surpriseGap();
       save();
       await runSurprise();
+      surprised = true;
+    }
+    const w = waterDue(state.rounds, state.nextWater, state.water !== false);
+    state.nextWater = w.next;
+    if (w.due && surprised) state.nextWater = state.rounds + 1; // לא שתי הפתעות ברצף
+    else if (w.due) {
+      save();
+      await waterBreak();
     }
     save();
   }

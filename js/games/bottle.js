@@ -4,6 +4,7 @@ import { name, g } from '../core/gender.js';
 import { state } from '../core/store.js';
 import { tone } from '../core/sfx.js';
 import TASKS from '../data/bottle.js';
+import { withCustom } from '../core/custom.js';
 
 export const SPINS = 6;
 export const REFUSE_SIPS = 2;
@@ -97,7 +98,7 @@ export default {
     function task(p) {
       ctx.setFull(false);
       buzz(HAPTIC.ok);
-      const tk = ctx.draw('bottle', TASKS);
+      const tk = ctx.draw('bottle', withCustom('bottle', TASKS));
       clear(root);
       root.append(h('div', { class: 'card stack center' },
         h('div', { class: 'small muted' }, `סיבוב ${spin + 1} מתוך ${SPINS}`),

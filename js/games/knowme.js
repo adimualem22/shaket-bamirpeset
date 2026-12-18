@@ -2,6 +2,7 @@
 import { h, clear, btn, buzz, HAPTIC, passPhone } from '../core/ui.js';
 import { name, g } from '../core/gender.js';
 import QUESTIONS from '../data/knowme.js';
+import { withCustom } from '../core/custom.js';
 
 export const ROUNDS = 4; // 2 לכל אחד
 
@@ -25,7 +26,7 @@ export default {
     const root = ctx.root;
     const first = ctx.starter();
     const rounds = [];
-    const qs = ctx.drawMany('knowme', QUESTIONS, ROUNDS);
+    const qs = ctx.drawMany('knowme', withCustom('knowme', QUESTIONS), ROUNDS);
 
     function intro() {
       clear(root);

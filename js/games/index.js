@@ -1,4 +1,4 @@
-// רישום 20 המיני-משחקים: 10 המקוריים, 7 שנוספו, ו-3 עם חיישנים ורטט (כספת, בקבוק, יד יציבה)
+// רישום 25 המיני-משחקים: 10 המקוריים, 7 שנוספו, 3 עם חיישנים ורטט, ו-5 חדשים (מקצב, מגדל, בלון, שקר, מה השתנה)
 import reverse from './reverse.js';
 import story from './story.js';
 import clock from './clock.js';
@@ -19,7 +19,12 @@ import nolaugh from './nolaugh.js';
 import safe from './safe.js';
 import bottle from './bottle.js';
 import steady from './steady.js';
+import rhythm from './rhythm.js';
+import tower from './tower.js';
+import balloon from './balloon.js';
+import truths from './truths.js';
+import changed from './changed.js';
 
 export const GAMES = [reverse, story, clock, forehead, taboo, drawing, twister, typing, vote, battleship,
-  bomb, reflex, simon, knowme, trivia, sprint, nolaugh, safe, bottle, steady];
+  bomb, reflex, simon, knowme, trivia, sprint, nolaugh, safe, bottle, steady, rhythm, tower, balloon, truths, changed];
 export const byId = Object.fromEntries(GAMES.map((gm) => [gm.id, gm]));

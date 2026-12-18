@@ -6,7 +6,7 @@ export const STAGES = [
     heat: 'calm',
     rounds: 3,
     desc: 'מתיישבים, מוזגים, צוחקים קצת.',
-    games: ['story', 'forehead', 'clock', 'vote', 'taboo', 'trivia', 'simon', 'steady'],
+    games: ['story', 'forehead', 'clock', 'vote', 'taboo', 'trivia', 'simon', 'steady', 'rhythm', 'changed'],
   },
   {
     name: 'תחרותי ואגרסיבי',
@@ -14,7 +14,7 @@ export const STAGES = [
     heat: 'comp',
     rounds: 4,
     desc: 'עכשיו זה אישי. רצפים, נקמות, בלי רחמים.',
-    games: ['taboo', 'typing', 'battleship', 'clock', 'forehead', 'reflex', 'sprint', 'trivia', 'safe'],
+    games: ['taboo', 'typing', 'battleship', 'clock', 'forehead', 'reflex', 'sprint', 'trivia', 'safe', 'tower', 'rhythm'],
   },
   {
     name: 'כאוס שיכור',
@@ -23,7 +23,7 @@ export const STAGES = [
     rounds: 4,
     chaos: true,
     desc: 'הפתעות בר כל שני סיבובים. הכול מעורבב.',
-    games: ['reverse', 'drawing', 'typing', 'twister', 'vote', 'bomb', 'nolaugh', 'simon'],
+    games: ['reverse', 'drawing', 'typing', 'twister', 'vote', 'bomb', 'nolaugh', 'simon', 'balloon', 'tower'],
   },
   {
     name: 'קרוב ומפלירטט',
@@ -31,7 +31,7 @@ export const STAGES = [
     heat: 'spicy',
     rounds: 3,
     desc: 'הכיסאות מתקרבים, התוכן מתחמם.',
-    games: ['vote', 'twister', 'drawing', 'story', 'reverse', 'knowme', 'nolaugh', 'bottle'],
+    games: ['vote', 'twister', 'drawing', 'story', 'reverse', 'knowme', 'nolaugh', 'bottle', 'truths'],
   },
   {
     name: 'סף רתיחה',
