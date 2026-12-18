@@ -9,6 +9,7 @@ import VOUCHERS from './data/vouchers.js';
 import { sfx } from './core/sfx.js';
 import { GAMES, byId } from './games/index.js';
 import { editPersonalList } from './games/forehead.js';
+import { nightSummary, fmtDuration } from './core/summary.js';
 
 const HEATS = [
   ['calm', '😌 רגוע'],
@@ -96,6 +97,7 @@ function renderNav() {
   navrow.append(
     h('button', { type: 'button', class: 'brand', style: { background: 'none', border: '0', color: 'inherit', font: 'inherit', fontWeight: '900', fontSize: '20px' }, onclick: () => go('home') }, 'שקט במרפסת 🌙'),
     h('div', { class: 'navbtns' },
+      h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'סיכום הלילה', onclick: () => openSummary() }, '📊'),
       h('button', { type: 'button', class: 'iconbtn', onclick: () => go('vault') }, `🎟️ כספת${total ? ` (${total})` : ''}`),
       h('button', { type: 'button', class: 'iconbtn', 'aria-label': state.sound ? 'להשתיק צלילים' : 'להפעיל צלילים', onclick: () => toggleSound() }, state.sound ? '🔔' : '🔕'),
       h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'הגדרות', onclick: () => go('settings') }, '⚙️')),
@@ -155,7 +157,7 @@ function renderSetup() {
     h('div', { class: 'hero' },
       h('img', { class: 'logo', src: './icons/icon.svg', alt: '' }),
       h('h1', null, 'שקט במרפסת'),
-      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 17 מיני-משחקים, מתחיל רגוע ונגמר בסף רתיחה.')),
+      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 20 מיני-משחקים, מתחיל רגוע ונגמר בסף רתיחה.')),
     h('div', { class: 'card stack' },
       h('label', { class: 'field' }, '🙋‍♂️ השם שלו', n0),
       h('label', { class: 'field' }, '🙋‍♀️ השם שלה', n1),
@@ -365,6 +367,7 @@ function makeCtx(gm, root) {
       } finally {
         ctx.busy = false;
       }
+      logGame(gm.id, result?.winner);
       const adv = journey ? journeyAdvance(gm.id) : null;
       if (adv) await celebrate(adv);
       if (ctx.alive) endScreen(gm, result, adv);
@@ -415,8 +418,78 @@ function endScreen(gm, result, adv) {
       journey ? h('div', { class: 'small muted' }, `${STAGES[state.journey.stage].emoji} ${STAGES[state.journey.stage].name} · ${state.journey.rounds}/${STAGES[state.journey.stage].rounds}`) : null),
     journey ? btn('▶ המשחק הבא במסע', () => startGame(nextJourneyGame()), 'primary huge block') : null,
     adv === 'done' ? btn('🎟️ לכספת השוברים', () => go('vault'), 'gold huge block') : null,
+    adv === 'done' ? btn('📊 סיכום הלילה', () => openSummary(), 'block') : null,
     btn(`🔁 עוד סיבוב של ${gm.title}`, () => startGame(gm.id), `${journey ? '' : 'primary huge '}block`),
     btn('🎮 משחק אחר', () => go('home'), 'ghost block'),
+  );
+}
+
+// ---------- סיכום הלילה ----------
+function logGame(id, winner) {
+  if (!Array.isArray(state.log)) state.log = [];
+  if (!state.nightStart) state.nightStart = Date.now();
+  state.log.push({ g: id, w: winner === 0 || winner === 1 ? winner : null, t: Date.now() });
+  if (state.log.length > 400) state.log.splice(0, state.log.length - 400);
+  save();
+}
+
+function summaryText(s) {
+  const lines = [`🌙 סיכום הלילה בשקט במרפסת`];
+  if (s.duration) lines.push(`⏱️ ${fmtDuration(s.duration)} · ${s.games} משחקים`);
+  if (s.champ != null) lines.push(`👑 ${g(s.champ, 'אלוף', 'אלופת')} הערב: ${name(s.champ)} (${s.wins[s.champ]}:${s.wins[1 - s.champ]})`);
+  else lines.push(`🤝 תיקו בניצחונות: ${s.wins[0]}:${s.wins[1]}`);
+  if (s.camel != null) lines.push(`🐪 ${g(s.camel, 'הגמל', 'הגמלה')} של הערב: ${name(s.camel)}`);
+  [0, 1].forEach((p) => lines.push(`${name(p)}: 🥤${s.stats[p].sips} 🥃${s.stats[p].shots} 🎟️${s.stats[p].vouchers}`));
+  if (s.favorite) lines.push(`🎮 המשחק של הערב: ${byId[s.favorite[0]]?.title || s.favorite[0]} (${s.favorite[1]} פעמים)`);
+  return lines.join('\n');
+}
+
+function openSummary() {
+  buzz(HAPTIC.tap);
+  const s = nightSummary({ log: state.log || [], stats: state.stats, nightStart: state.nightStart, rounds: state.rounds });
+  const gname = (id) => (byId[id] ? `${byId[id].emoji} ${byId[id].title}` : id);
+  const body = h('div', { class: 'stack' });
+  if (!s.games) {
+    body.append(h('h2', { class: 'center' }, '📊 סיכום הלילה'), h('p', { class: 'center muted' }, 'עוד לא סיימתם אף משחק הערב. תחזרו לכאן בסוף הלילה 🌙'));
+    const o0 = overlay(body, { cls: 'sheet', dismiss: true });
+    body.append(btn('סגירה', () => o0.close(), 'ghost block'));
+    return;
+  }
+  body.append(
+    h('div', { class: 'surprise-em' }, '🌙'),
+    h('div', { class: 'pen-title' }, 'סיכום הלילה'),
+    h('p', { class: 'center muted' }, `${s.duration ? `${fmtDuration(s.duration)} · ` : ''}${s.games} משחקים`),
+    h('div', { class: 'pen-note' }, s.champ != null
+      ? `👑 ${name(s.champ)} ${g(s.champ, 'אלוף', 'אלופת')} הערב, ${s.wins[s.champ]}:${s.wins[1 - s.champ]} בניצחונות`
+      : `🤝 תיקו מושלם בניצחונות, ${s.wins[0]}:${s.wins[1]}`),
+    s.camel != null ? h('div', { class: 'pen-note' }, `🐪 ${name(s.camel)} ${g(s.camel, 'הגמל', 'הגמלה')} של הערב, הכי הרבה שתייה`) : null,
+    s.favorite ? h('div', { class: 'pen-note' }, `🎮 המשחק של הערב: ${gname(s.favorite[0])}, ${s.favorite[1]} פעמים`) : null,
+  );
+  [0, 1].forEach((p) => {
+    const st = s.stats[p];
+    body.append(h('div', { class: `pen-player p${p}` },
+      h('div', { class: 'pen-head' }, h('span', { class: `pen-name who${p}` }, name(p)),
+        h('div', { class: 'pen-tot' }, h('span', null, `🏆 ${s.wins[p]}`), h('span', null, `🥤 ${st.sips}`), h('span', null, `🥃 ${st.shots}`), h('span', null, `🎟️ ${st.vouchers}`))),
+      s.best[p] ? h('div', { class: 'small' }, `הכי ${g(p, 'חזק', 'חזקה')} ב${gname(s.best[p][0])} (${s.best[p][1]} ניצחונות)`) : null));
+  });
+  const o = overlay(body, { cls: 'sheet', dismiss: true });
+  body.append(
+    btn('📤 לשתף את הסיכום', async () => {
+      const text = summaryText(s);
+      try {
+        if (navigator.share) { await navigator.share({ text }); return; }
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+      try { await navigator.clipboard.writeText(text); toast('הסיכום הועתק 📋'); } catch { toast('לא הצלחתי להעתיק'); }
+    }, 'primary block'),
+    btn('🌙 לאפס ולהתחיל ערב חדש', async () => {
+      o.close();
+      if (await confirmBox('לאפס את הערב? המונים, השוברים וההתקדמות במסע יתאפסו. השמות וההגדרות נשמרים.', 'כן, ערב חדש', 'ביטול')) {
+        resetEvening();
+        toast('ערב חדש התחיל 🌙');
+        go('home');
+      }
+    }, 'ghost block'),
+    btn('סגירה', () => o.close(), 'ghost block'),
   );
 }
 
@@ -594,7 +667,9 @@ function renderSettings() {
         renderSettings();
       }, 'block') : h('p', { class: 'small muted' }, '📲 להתקנה: בתפריט של כרום ⋮ ← "הוספה למסך הבית".')),
     h('div', { class: 'card stack' },
+      btn('📊 סיכום הלילה', () => openSummary(), 'block'),
       btn('🌙 איפוס ערב חדש', async () => {
+        if (state.log.length && await confirmBox('לראות את סיכום הלילה לפני שמאפסים?', '📊 כן, תראו לי', 'לא, ישר לאיפוס')) { openSummary(); return; }
         if (await confirmBox('לאפס את הערב? המונים, השוברים וההתקדמות במסע יתאפסו. השמות וההגדרות נשמרים.', 'כן, ערב חדש', 'ביטול')) {
           resetEvening();
           toast('ערב חדש התחיל 🌙');

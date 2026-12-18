@@ -6,7 +6,7 @@ export const STAGES = [
     heat: 'calm',
     rounds: 3,
     desc: 'מתיישבים, מוזגים, צוחקים קצת.',
-    games: ['story', 'forehead', 'clock', 'vote', 'taboo', 'trivia', 'simon'],
+    games: ['story', 'forehead', 'clock', 'vote', 'taboo', 'trivia', 'simon', 'steady'],
   },
   {
     name: 'תחרותי ואגרסיבי',
@@ -14,7 +14,7 @@ export const STAGES = [
     heat: 'comp',
     rounds: 4,
     desc: 'עכשיו זה אישי. רצפים, נקמות, בלי רחמים.',
-    games: ['taboo', 'typing', 'battleship', 'clock', 'forehead', 'reflex', 'sprint', 'trivia'],
+    games: ['taboo', 'typing', 'battleship', 'clock', 'forehead', 'reflex', 'sprint', 'trivia', 'safe'],
   },
   {
     name: 'כאוס שיכור',
@@ -31,7 +31,7 @@ export const STAGES = [
     heat: 'spicy',
     rounds: 3,
     desc: 'הכיסאות מתקרבים, התוכן מתחמם.',
-    games: ['vote', 'twister', 'drawing', 'story', 'reverse', 'knowme', 'nolaugh'],
+    games: ['vote', 'twister', 'drawing', 'story', 'reverse', 'knowme', 'nolaugh', 'bottle'],
   },
   {
     name: 'סף רתיחה',
@@ -40,6 +40,6 @@ export const STAGES = [
     rounds: 4,
     vouchers: true,
     desc: 'מחרמן במרפסת + ציד שוברים לחדר: כל ניצחון = שובר לכספת.',
-    games: ['taboo', 'vote', 'twister', 'battleship', 'typing', 'clock', 'knowme', 'bomb'],
+    games: ['taboo', 'vote', 'twister', 'battleship', 'typing', 'clock', 'knowme', 'bomb', 'bottle'],
   },
 ];

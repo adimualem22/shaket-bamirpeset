@@ -31,6 +31,8 @@ export function defaults() {
     decks: {},
     gameMem: {},
     redeemed: [],
+    log: [], // משחקים שהסתיימו הערב: {g, w, t}
+    nightStart: 0,
   };
 }
 
@@ -54,6 +56,7 @@ function load() {
     if (!Array.isArray(merged.voucherCustom)) merged.voucherCustom = [];
     merged.voucherCustom = merged.voucherCustom.filter((t) => typeof t === 'string' && t.trim()).slice(-40);
     if (!Array.isArray(merged.redeemed)) merged.redeemed = [];
+    if (!Array.isArray(merged.log)) merged.log = [];
     return merged;
   } catch {
     return base;

@@ -1,5 +1,5 @@
 // Service Worker קליל: שומר את כל האפליקציה במטמון לעבודה גם בלי רשת
-const VERSION = 'shaket-v1.3.0';
+const VERSION = 'shaket-v1.4.0';
 const ASSETS = [
   './',
   './css/styles.css',
@@ -13,8 +13,10 @@ const ASSETS = [
   './js/core/gender.js',
   './js/core/sfx.js',
   './js/core/store.js',
+  './js/core/summary.js',
   './js/core/ui.js',
   './js/data/bomb.js',
+  './js/data/bottle.js',
   './js/data/drawing.js',
   './js/data/forehead.js',
   './js/data/journey.js',
@@ -29,6 +31,7 @@ const ASSETS = [
   './js/data/vote.js',
   './js/data/vouchers.js',
   './js/games/battleship.js',
+  './js/games/bottle.js',
   './js/games/bomb.js',
   './js/games/clock.js',
   './js/games/drawing.js',
@@ -38,8 +41,10 @@ const ASSETS = [
   './js/games/nolaugh.js',
   './js/games/reflex.js',
   './js/games/reverse.js',
+  './js/games/safe.js',
   './js/games/simon.js',
   './js/games/sprint.js',
+  './js/games/steady.js',
   './js/games/story.js',
   './js/games/taboo.js',
   './js/games/trivia.js',
