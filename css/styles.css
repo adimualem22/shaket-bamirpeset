@@ -19,6 +19,7 @@ body[data-heat="calm"]  { --accent: #2de2c8; }
 body[data-heat="comp"]  { --accent: #a855f7; }
 body[data-heat="spicy"] { --accent: #ff2d55; }
 body[data-heat="mix"]   { --accent: #ff4fd8; }
+body[data-heat="bed"]   { --accent: #e11d48; --bg: #0b0306; --card: #1a0a10; --card2: #26101a; --line: #3a1a26; }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
@@ -556,3 +557,19 @@ button:disabled { opacity: .45; }
 .sprint-letter { font-size: 96px; font-weight: 900; line-height: 1; color: var(--gold); }
 .sprint-letter.small { font-size: 34px; }
 .sprint-head { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 20px; font-weight: 800; }
+
+
+/* ---------- חדר שינה ---------- */
+.bed-screen {
+  position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column;
+  background: radial-gradient(120% 70% at 50% -10%, rgba(225, 29, 72, .28), transparent 60%), #0b0306;
+  padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+  opacity: 0; transition: opacity .5s;
+}
+.bed-screen.show { opacity: 1; }
+.bed-root { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.bed-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 0; }
+.bed-body { padding: 14px 16px 24px; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.bed-body.stack { gap: 14px; }
+.bed-text { font-size: 21px; line-height: 1.5; margin: 4px 0; }
+.bed-dark { flex: 1; background: #000; display: grid; place-items: end center; padding: 20px; color: #1a1a1a; font-size: 14px; }

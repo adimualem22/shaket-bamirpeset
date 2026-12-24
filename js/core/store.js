@@ -28,7 +28,10 @@ export function defaults() {
     sound: false,
     foreheadCustom: [],
     voucherCustom: [],
-    decks: {},
+    decks: {}, // חבילות ערבוב — נשמרות בין ערבים כדי שתוכן לא יחזור
+    seen: {}, // היסטוריית תוכן שכבר יצא (גם מהמחולל), נשמרת בין ערבים
+    fresh: true, // תוכן חדש בכל ערב
+    bedroom: { agree: {}, done: false, lvl: 1 }, // הסכם מיטה — מתאפס בכל ערב
     gameMem: {},
     redeemed: [],
     log: [], // משחקים שהסתיימו הערב: {g, w, t}
@@ -60,6 +63,11 @@ function load() {
     if (!Array.isArray(merged.voucherCustom)) merged.voucherCustom = [];
     merged.voucherCustom = merged.voucherCustom.filter((t) => typeof t === 'string' && t.trim()).slice(-40);
     if (!Array.isArray(merged.redeemed)) merged.redeemed = [];
+    if (!merged.decks || typeof merged.decks !== 'object') merged.decks = {};
+    if (!merged.seen || typeof merged.seen !== 'object') merged.seen = {};
+    merged.fresh = saved.fresh !== false;
+    const bd = saved.bedroom && typeof saved.bedroom === 'object' ? saved.bedroom : {};
+    merged.bedroom = { agree: bd.agree && typeof bd.agree === 'object' ? bd.agree : {}, done: !!bd.done, lvl: [1, 2, 3].includes(bd.lvl) ? bd.lvl : 1 };
     if (!Array.isArray(merged.log)) merged.log = [];
     const c = saved.custom && typeof saved.custom === 'object' ? saved.custom : {};
     merged.custom = { taboo: Array.isArray(c.taboo) ? c.taboo : [], bottle: Array.isArray(c.bottle) ? c.bottle : [], knowme: Array.isArray(c.knowme) ? c.knowme : [] };
@@ -118,7 +126,12 @@ export function resetEvening() {
     custom: state.custom,
     water: state.water,
     rivalry: closeNight(state),
+    fresh: state.fresh,
+    seen: state.seen,
   };
+  // "תוכן חדש": חבילות הערבוב נשמרות בין ערבים, כך שמשימות ושאלות לא חוזרות
+  // עד שכל התוכן יצא. אפשר לכבות בהגדרות.
+  if (state.fresh !== false) keep.decks = state.decks;
   const fresh = defaults();
   Object.keys(state).forEach((k) => delete state[k]);
   Object.assign(state, fresh, keep);

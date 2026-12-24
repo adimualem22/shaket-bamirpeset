@@ -11,6 +11,8 @@ import { GAMES, byId } from './games/index.js';
 import { editPersonalList } from './games/forehead.js';
 import { nightSummary, fmtDuration, rivalryTable, balancePick } from './core/summary.js';
 import { editCustomContent, customCount } from './core/custom.js';
+import { openBedroom, voucherPool, voucherFill, agreementDone } from './core/bedroom.js';
+import { genFor } from './data/fresh.js';
 
 const HEATS = [
   ['calm', '😌 רגוע'],
@@ -99,6 +101,7 @@ function renderNav() {
     h('button', { type: 'button', class: 'brand', style: { background: 'none', border: '0', color: 'inherit', font: 'inherit', fontWeight: '900', fontSize: '20px' }, onclick: () => go('home') }, 'שקט במרפסת 🌙'),
     h('div', { class: 'navbtns' },
       h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'סיכום הלילה', onclick: () => openSummary() }, '📊'),
+      h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'נכנסים פנימה', onclick: () => enterBedroom() }, '🚪'),
       h('button', { type: 'button', class: 'iconbtn', onclick: () => go('vault') }, `🎟️ כספת${total ? ` (${total})` : ''}`),
       h('button', { type: 'button', class: 'iconbtn', 'aria-label': state.sound ? 'להשתיק צלילים' : 'להפעיל צלילים', onclick: () => toggleSound() }, state.sound ? '🔔' : '🔕'),
       h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'הגדרות', onclick: () => go('settings') }, '⚙️')),
@@ -132,6 +135,14 @@ async function leaveGame() {
   if (current && current.busy) return;
   stopGame();
   go('home');
+}
+
+// נכנסים פנימה: מצב חדר שינה (מסך מלא, בלי אלכוהול)
+function enterBedroom() {
+  if (current && current.busy) return;
+  if (view === 'game') stopGame();
+  buzz(HAPTIC.start);
+  openBedroom({ onExit: (r) => { applyHeat(); go(r && r.vault ? 'vault' : 'home'); } });
 }
 
 function go(v) {
@@ -193,6 +204,11 @@ function renderHome() {
   main.append(tabs);
   if (state.mode === 'journey') renderJourney();
   else renderFree();
+  main.append(h('div', { class: 'card stack', style: { marginTop: '16px' } },
+    h('b', null, '🚪 מוכנים להיכנס פנימה?'),
+    h('div', { class: 'small muted' }, 'מצב חדר שינה: בלי אלכוהול, עם הסכם מיטה (כן/אולי/לא) ושלבים מודרכים. יש כפתור עצירה בכל רגע.'),
+    btn(agreementDone() ? '🚪 נכנסים פנימה' : '🤝 הסכם מיטה ונכנסים פנימה', () => enterBedroom(), 'gold block'),
+    btn('⏭️ דלג לשלב החם', () => skipToHot(), 'ghost block')));
 }
 
 function renderFree() {
@@ -203,6 +219,16 @@ function renderFree() {
   const grid = h('div', { class: 'grid' });
   GAMES.forEach((gm) => grid.append(gameCard(gm, (id) => startGame(id))));
   main.append(h('div', { class: 'small muted', style: { marginBottom: '6px' } }, 'רמת חום לתוכן:'), chips, grid);
+}
+
+// כפתור "דלג לשלב החם": קופצים לשלב האחרון במסע (סף רתיחה)
+function skipToHot() {
+  state.mode = 'journey';
+  state.journey = { stage: STAGES.length - 1, rounds: 0, finished: false, lastGame: null };
+  save();
+  buzz(HAPTIC.start);
+  toast('קפצנו לשלב החם 🔥');
+  go('home');
 }
 
 function nextJourneyGame() {
@@ -226,7 +252,8 @@ function renderJourney() {
       h('div', { style: { fontSize: '56px' } }, '🔥🎟️🔥'),
       h('h2', null, 'סיימתם את המסע!'),
       h('p', null, 'המרפסת סגורה להערב. השוברים שאספתם מחכים בכספת — לממש בחדר.'),
-      btn('🎟️ לכספת', () => go('vault'), 'gold huge block'),
+      btn('🚪 נכנסים פנימה', () => enterBedroom(), 'primary huge block'),
+      btn('🎟️ לכספת', () => go('vault'), 'gold block'),
       btn('🔁 מתחילים מסע חדש', () => { state.journey = { stage: 0, rounds: 0, finished: false, lastGame: null }; save(); go('home'); }, 'ghost block')));
   }
   const st = STAGES[j.stage];
@@ -349,9 +376,9 @@ function makeCtx(gm, root) {
       cleanups.splice(0).forEach((fn) => { try { fn(); } catch (e) { console.warn(e); } });
     },
     debugCounts() { return { listeners: listeners.length, timers: timers.size, intervals: intervals.size, rafs: rafs.size }; },
-    draw: (key, items) => deckDraw(key, items, ctx.heat),
+    draw: (key, items) => deckDraw(key, items, ctx.heat, null, genFor(key)),
     drawHeat: (key, items, heat) => deckDraw(key, items, heat),
-    drawMany: (key, items, n) => deckDrawMany(key, items, ctx.heat, n),
+    drawMany: (key, items, n) => deckDrawMany(key, items, ctx.heat, n, genFor(key)),
     starter() {
       mem.starter = mem.starter == null ? (Math.random() < 0.5 ? 0 : 1) : 1 - mem.starter;
       save();
@@ -547,6 +574,7 @@ function renderVault() {
         ? btn('לממש שובר 🎟️', () => redeem(p), 'gold block')
         : h('div', { class: 'small muted' }, `עוד אין שוברים. ${g(p, 'תנצח', 'תנצחי')} בשלב "סף רתיחה" או במשחקים כדי לאסוף.`)));
   });
+  main.append(btn('🚪 נכנסים פנימה (חדר שינה)', () => enterBedroom(), 'primary block'));
   main.append(btn(`✍️ השוברים שכתבנו${state.voucherCustom.length ? ` (${state.voucherCustom.length})` : ''}`, editCustomVouchers, 'ghost block'));
   if (state.redeemed.length) {
     const list = h('div', { class: 'list' });
@@ -600,9 +628,12 @@ function redeem(p) {
   };
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); writeOwn(); } });
   const drawRandom = () => {
-    const pool = VOUCHERS.concat(state.voucherCustom.map((t) => ({ h: 'any', t, own: true })));
-    const v = deckDraw('vouchers', pool, 'mix');
-    finish(v.own ? v.t : fill(v.t), !!v.own);
+    // שוברים מיניים בלבד; אם יש הסכם מיטה, רק פעולות ששניכם לא אמרתם עליהן "לא"
+    const base = voucherPool(VOUCHERS);
+    const pool = base.concat(state.voucherCustom.map((t) => ({ h: 'any', t, own: true })));
+    const heat = state.mode === 'journey' ? 'mix' : (state.heat || 'mix');
+    const v = deckDraw(`vouchers-${agreementDone() ? 'a' : 'x'}`, pool, heat === 'calm' || heat === 'comp' || heat === 'spicy' ? heat : 'mix');
+    finish(v.own ? v.t : fill(voucherFill(v.t, p)), !!v.own);
   };
   function finish(text, own) {
     if (done || state.stats[p].vouchers <= 0) return;
@@ -680,6 +711,8 @@ function renderSettings() {
       h('label', { class: 'field' }, '🙋‍♂️ השם שלו', n0),
       h('label', { class: 'field' }, '🙋‍♀️ השם שלה', n1),
       h('div', { class: 'field' }, h('b', null, '🔥 עוצמת שתייה'), seg(INTENSITY, state.intensity, (v) => { state.intensity = v; save(); })),
+      row('🔄 תוכן חדש בכל ערב (בלי חזרות)', switchEl(state.fresh !== false, (v) => { state.fresh = v; save(); toast(v ? 'התוכן לא יחזור על עצמו בין ערבים' : 'התוכן יתחיל מחדש בכל ערב'); })),
+      h('div', { class: 'small muted' }, `כבר יצאו ${Object.values(state.seen || {}).reduce((n, a) => n + (Array.isArray(a) ? a.length : 0), 0)} משימות ושאלות, והן לא יחזרו עד שהכול ייגמר. אחרי זה האפליקציה ממציאה חדשות.`),
       row('📳 רטט', switchEl(state.vibrate, (v) => { state.vibrate = v; save(); if (v) buzz(HAPTIC.ok); })),
       row('💧 הפסקת מים כל 6 סיבובים', switchEl(state.water !== false, (v) => { state.water = v; state.nextWater = 0; save(); })),
       h('div', { class: 'field' }, h('b', null, '🔔 צלילים'), seg([[false, '🔕 שקט'], [true, '🔔 עם צלילים']], state.sound, (v) => setSound(v))),
