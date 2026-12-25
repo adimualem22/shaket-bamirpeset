@@ -1,5 +1,5 @@
 // Service Worker קליל: שומר את כל האפליקציה במטמון לעבודה גם בלי רשת
-const VERSION = 'shaket-v3.0.0';
+const VERSION = 'shaket-v3.0.1';
 const ASSETS = [
   './',
   './css/styles.css',

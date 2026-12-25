@@ -84,6 +84,7 @@ let covered = false;
 function loop(now) {
   if (!cur || !W || !cur.host.isConnected) { raf = 0; return; }
   raf = requestAnimationFrame(loop);
+  if (now - last < 13.5) return; // עד 60 תמונות בשנייה, גם במסך 120 הרץ (סוללה וחום)
   // לא מציירים מתחת לחלון קופץ או לחדר השינה
   if (tick++ % 12 === 0) covered = [...document.querySelectorAll('.overlay, .bed-screen')].some((o) => !o.contains(cur.host) && !o.classList.contains('closing'));
   if (covered || document.hidden) { last = now; return; }
