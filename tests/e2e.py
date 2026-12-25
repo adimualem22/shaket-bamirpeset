@@ -1,0 +1,109 @@
+"""בדיקות מקצה לקצה בלחיצות אמיתיות על מסך בגודל טלפון.
+הרצה:  pip install playwright && python3 tests/e2e.py [--shots DIR]
+משתנה CHROME = נתיב לכרום (ברירת מחדל /usr/bin/google-chrome)."""
+import functools, http.server, json, os, socketserver, sys, threading, time
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
+KEY = 'shaket-bamirpeset-v1'
+ARGS = ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-background-networking']
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT)); srv.daemon_threads = True
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+URL = f'http://127.0.0.1:{srv.server_address[1]}/index.html'
+fails = []
+def check(name, ok, info=''):
+    print(('✓' if ok else '✗ FAIL'), name, info)
+    if not ok: fails.append(name)
+
+BASE = {'setupDone': True, 'mode': 'journey', 'players': [{'name': '', 'g': 'm'}, {'name': '', 'g': 'f'}]}
+def page(pw, st, vp=(412, 780), args=ARGS):
+    b = pw.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=args)
+    c = b.new_context(viewport={'width': vp[0], 'height': vp[1]}, has_touch=True, is_mobile=True, service_workers='block')
+    if st is not None: c.add_init_script(f"if(!localStorage.getItem('{KEY}'))localStorage.setItem('{KEY}',JSON.stringify({json.dumps(st)}))")
+    g = c.new_page(); g.errs = []
+    g.on('pageerror', lambda e: g.errs.append('page: ' + str(e)))
+    g.on('console', lambda m: g.errs.append(m.text[:200]) if m.type == 'error' and 'vibrate' not in m.text and 'favicon' not in m.text else None)
+    g.goto(URL); g.wait_for_function("window.__shaketDebug && __shaketDebug.d3.status !== 'loading'", timeout=60000)
+    return b, g
+def shot(g, n):
+    if SHOTS: g.screenshot(path=os.path.join(SHOTS, n + '.png'))
+
+# כל כפתור שנראה על המסך חייב להיות זה שמקבל את הנגיעה, ולא להיחתך בצדדים
+AUDIT = """()=>{const top=[...document.querySelectorAll('.overlay:not(.closing)')].pop()||document.querySelector('.bed-screen')||document;const bad=[];let n=0;
+for(const b of top.querySelectorAll('button')){const r=b.getBoundingClientRect();if(r.width<2||r.height<2)continue;const x=r.x+r.width/2,y=r.y+r.height/2;
+if(y<0||y>innerHeight||b.disabled)continue;const sc=b.closest('.ed-strip,.cat-row,.chips');if((x<0||x>innerWidth||r.x<-1||r.right>innerWidth+1)){if(!sc)bad.push('off-screen: '+b.textContent.slice(0,24));continue}
+const m=b.closest('main,.bed-root,.overlay-card,.ed-rows');if(m){const q=m.getBoundingClientRect();if(y<q.y||y>q.bottom)continue}n++;const e=document.elementFromPoint(x,y);if(!(e&&(b.contains(e)||e.contains(b)&&e.closest('button'))))bad.push(b.textContent.slice(0,24)+' <- '+(e?e.className||e.tagName:'none'))}return {n,bad}}"""
+def audit(g, name):
+    r = g.evaluate(AUDIT); check(f'כפתורים לחיצים: {name}', r['n'] > 0 and not r['bad'], f"{r['n']} {r['bad'] or ''}")
+
+with sync_playwright() as pw:
+    # מסך פתיחה
+    b, g = page(pw, None); g.wait_for_timeout(500); audit(g, 'פתיחה'); shot(g, 'setup')
+    g.get_by_text('יאללה למזוג').scroll_into_view_if_needed(); g.get_by_text('יאללה למזוג').tap(); g.wait_for_timeout(500)
+    check('נכנסים למסך הבית', g.evaluate('__shaketDebug.view') == 'home'); check('בלי שגיאות (פתיחה)', not g.errs, g.errs or ''); b.close()
+
+    b, g = page(pw, BASE); g.wait_for_timeout(800)
+    check('תלת־ממד נטען', g.evaluate('__shaketDebug.d3.status') == 'ready')
+    audit(g, 'מסע'); shot(g, 'journey')
+    g.context.new_cdp_session(g).send('Emulation.setCPUThrottlingRate', {'rate': 6})
+    ms = g.evaluate("()=>{const t=performance.now();__shaketDebug.go('home');return performance.now()-t}")
+    check('ציור הבית מהיר במעבד איטי פי 6', ms < 120, f'{ms:.0f}ms')
+    g.context.new_cdp_session(g).send('Emulation.setCPUThrottlingRate', {'rate': 1})
+    g.locator('.drunk-btn').nth(0).tap(); g.wait_for_timeout(200)
+    check('כפתור שיכור מסמן', g.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).players[0].drunk") == 1)
+    # נגיעה בתג המשחק בתוך העולם מתחילה משחק
+    pt = g.evaluate("()=>{const W=__shaketDebug.d3.W;const r=W.canvas.getBoundingClientRect();const p=W.project(W.badges[W.pos].position);return [r.x+p.x,r.y+p.y]}")
+    g.touchscreen.tap(*pt); g.wait_for_timeout(500); check('נגיעה בתג המשחק מפעילה אותו', g.evaluate('__shaketDebug.view') == 'game')
+    g.evaluate("__shaketDebug.go('home')"); g.wait_for_timeout(400)
+    g.locator('.pc-edit').nth(1).tap(); g.wait_for_timeout(900); audit(g, 'עורך דמות'); shot(g, 'editor')
+    g.get_by_role('button', name='קוקו', exact=True).tap(); g.get_by_text('סיימתי').tap(); g.wait_for_timeout(500)
+    check('העיצוב נשמר', g.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).players[1].av.hs") == 'pony')
+    g.get_by_role('button', name='משחק חופשי').tap(); g.wait_for_timeout(600); audit(g, 'משחק חופשי'); shot(g, 'free')
+    for v in ('vault', 'settings'):
+        g.evaluate(f"__shaketDebug.go('{v}')"); g.wait_for_timeout(300); audit(g, v)
+
+    # כל המשחקים נפתחים, הכפתורים לחיצים ואפשר לצאת
+    ids = g.evaluate("import('./js/games/index.js').then(m=>m.GAMES.map(x=>x.id))")
+    for i in ids:
+        e0 = len(g.errs); g.evaluate("__shaketDebug.go('home')"); g.evaluate(f"__shaketDebug.startGame('{i}')"); g.wait_for_timeout(250)
+        r = g.evaluate(AUDIT); btns = g.locator('.groot button.primary:visible'); 
+        if btns.count():
+            try: btns.first.tap(timeout=2500)
+            except Exception as ex: r['bad'].append('tap: ' + str(ex)[:60])
+        g.wait_for_timeout(350); r2 = g.evaluate(AUDIT); x = g.locator('.ghead .iconbtn:visible, .fab-exit:visible'); x.first.tap(); g.wait_for_timeout(120)
+        ok = not r['bad'] and not r2['bad'] and len(g.errs) == e0 and g.evaluate('__shaketDebug.view') == 'home'
+        check(f'משחק {i}', ok, '' if ok else f"{r['bad']} {r2['bad']} {g.errs[e0:]}")
+    check('בלי שגיאות (כללי)', not g.errs, g.errs or ''); b.close()
+
+    # סיום משחק אמיתי: שותים, מנצח, כימיה, הליכה לצומת הבא
+    b, g = page(pw, {**BASE, 'chem': 80}); g.locator('.hud-play .primary').tap(); g.wait_for_timeout(300)
+    g.evaluate("void __shaketDebug.ctx.finish({title:'בדיקה',winner:0,entries:[{p:1,sips:2,reason:'הפסד'}]})"); g.wait_for_timeout(500); audit(g, 'מסך שתו')
+    g.get_by_text('שתינו! המשך').tap(); g.wait_for_timeout(1500); audit(g, 'סוף סיבוב'); shot(g, 'end')
+    st = lambda k: g.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).{k}")
+    check('כימיה עלתה ב־11', st('chem') == 91, st('chem')); check('המנצח מגיב בשמחה והמפסיד עצוב', g.evaluate("__shaketDebug.d3.W.players.map(p=>p.mode).join()") == 'cheer,sad')
+    g.get_by_text('חזרה למפה').tap(); g.wait_for_timeout(1600); shot(g, 'walk'); check('הזוג הולך', g.evaluate("!!__shaketDebug.d3.W.walk")); audit(g, 'בזמן הליכה')
+    g.wait_for_function("!__shaketDebug.d3.W.walk", timeout=40000); check('הגיעו לצומת 1', g.evaluate("__shaketDebug.d3.W.u") == 1)
+    # משחק נוסף ממלא את המד, והדלת נפתחת לבד
+    g.locator('.hud-play .primary').tap(); g.wait_for_timeout(300); g.evaluate("void __shaketDebug.ctx.finish({title:'בדיקה',winner:null,entries:[]})"); g.wait_for_timeout(500)
+    g.get_by_text('שתינו! המשך').tap(); g.wait_for_timeout(700); g.get_by_text('חזרה למפה').tap()
+    g.wait_for_selector('.door3d', timeout=15000); check('הדלת נפתחת לבד ב־100%', st('chem') == 100); g.wait_for_timeout(1500); shot(g, 'door')
+    g.wait_for_selector('.door3d', state='detached', timeout=15000); g.wait_for_timeout(300); audit(g, 'חדר שינה'); shot(g, 'bedroom')
+    g.get_by_text('חוזרים למרפסת').tap(); g.wait_for_timeout(500); audit(g, 'חזרה מהחדר'); check('חזרנו לבית', g.evaluate('__shaketDebug.view') == 'home')
+    g.get_by_role('button', name='הולכים למיטה').tap(); g.wait_for_timeout(700); t0 = g.evaluate('__shaketDebug.d3.W.cine.t'); g.locator('.door3d').tap(); g.wait_for_selector('.door3d', state='detached', timeout=8000); t1 = g.evaluate('__shaketDebug.d3.W.cine.t'); check('נגיעה מדלגת על הדלת', t1 < 3.4, f'{t0:.1f}->{t1:.1f}'); audit(g, 'חדר שינה אחרי דילוג')
+    check('בלי שגיאות (מסע)', not g.errs, g.errs or ''); b.close()
+
+    # בלי תמיכה בתלת־ממד: הכול חייב להמשיך לעבוד
+    b, g = page(pw, BASE, args=['--no-sandbox', '--disable-gpu', '--disable-3d-apis', '--disable-background-networking']); g.wait_for_timeout(600)
+    check('נפילה חיננית בלי WebGL', g.evaluate('__shaketDebug.d3.status') == 'failed'); audit(g, 'בלי תלת־ממד'); shot(g, 'no3d')
+    g.locator('.hud-play .primary').tap(); g.wait_for_timeout(300); check('משחק נפתח בלי תלת־ממד', g.evaluate('__shaketDebug.view') == 'game')
+    g.evaluate("__shaketDebug.go('home')"); g.get_by_role('button', name='הולכים למיטה').tap(); g.wait_for_timeout(3000); audit(g, 'חדר שינה בלי תלת־ממד'); b.close()
+
+    # מסך קטן
+    b, g = page(pw, BASE, vp=(360, 640)); g.wait_for_timeout(800); audit(g, 'מסך קטן'); shot(g, 'small'); b.close()
+
+print('\nנכשלו:', fails or 'אין'); sys.exit(1 if fails else 0)

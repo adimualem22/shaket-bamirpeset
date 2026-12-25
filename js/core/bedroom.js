@@ -4,6 +4,7 @@ import { state, save } from './store.js';
 import { name, g } from './gender.js';
 import { h, clear, btn, buzz, HAPTIC, toast, makeTimer, passPhone, seg, confirmBox } from './ui.js';
 import { draw as deckDraw } from './deck.js';
+import { mount as mount3d, ready as ready3d } from './stage3d.js';
 import { ACTIONS, LEVELS, WHISPER_PROMPTS, planSteps } from '../data/bedroom.js';
 
 const LVL_BY = Object.fromEntries(LEVELS.map((l) => [l.lvl, l]));
@@ -150,8 +151,8 @@ export function openBedroom({ onExit } = {}) {
     root.append(h('div', { class: 'pass' },
       h('div', { class: 'em' }, '🤍'),
       h('h2', null, 'עוצרים. בכיף.'),
-      h('p', { class: 'muted' }, 'אין צורך להסביר שום דבר. תודה שהקשבתם אחד לשני. אפשר לשתות מים, לחבק, או לסיים את הערב.'),
-      btn('💧 ממשיכים לשבת ולדבר', () => gate(), 'primary huge block'),
+      h('p', { class: 'muted' }, 'אין צורך להסביר שום דבר. תודה שהקשבתם אחד לשני. אפשר להתחבק, לדבר, או לסיים את הערב.'),
+      btn('🤍 ממשיכים לשבת ולדבר', () => gate(), 'primary huge block'),
       btn('🌙 סיימנו להערב', () => leave(), 'ghost block')));
   }
 
@@ -163,12 +164,12 @@ export function openBedroom({ onExit } = {}) {
     root.append(h('div', { class: 'bed-body stack' },
       h('div', { class: 'center', style: { fontSize: '64px' } }, '🚪'),
       h('h1', { class: 'center' }, 'נכנסים פנימה'),
-      h('p', { class: 'center muted' }, 'המרפסת נשארת מאחור. כאן בלי אלכוהול, בלי תחרות, בלי ספירה. רק מים 💧 ושניכם.'),
+      h('p', { class: 'center muted' }, 'המרפסת נשארת מאחור. כאן בלי אלכוהול, בלי תחרות, בלי ספירה. רק שניכם.'),
       h('div', { class: 'card stack' },
         h('b', null, agreementDone() ? '🤝 יש לכם הסכם מיטה' : '🤝 קודם ההסכם'),
         h('div', { class: 'small muted' }, agreementDone()
           ? 'השלבים והשוברים מותאמים למה שהסכמתם. אפשר לעדכן אותו בכל רגע.'
-          : 'כל אחד סומן בסוד כן / אולי / לא. רק מה ששניכם לא אמרתם עליו "לא" ייכנס.'),
+          : 'כל אחד מסמן בסוד כן / אולי / לא. רק מה ששניכם לא אמרתם עליו "לא" ייכנס.'),
         btn(agreementDone() ? '🔁 מעדכנים הסכם' : '🤝 עושים הסכם מיטה', async () => {
           await runAgreement(root);
           agreementSummary(root, state.bedroom.agree, gate);
@@ -321,15 +322,32 @@ export function openBedroom({ onExit } = {}) {
     root.append(dark);
   }
 
-  // דלת קסמים שנפתחת בכניסה
-  const door = h('div', { class: 'magic-door' },
+  // דלת קסמים שנפתחת בכניסה: הזוג נכנס ביחד. נגיעה מדלגת.
+  let doorEl;
+  let offDoor = null;
+  const endDoor = () => {
+    if (!doorEl || doorEl.classList.contains('out')) return;
+    const el = doorEl;
+    el.classList.add('out');
+    setTimeout(() => { if (offDoor) offDoor(); el.remove(); }, 420);
+  };
+  const flatDoor = () => h('div', { class: 'magic-door' },
     h('div', { class: 'md-glow' }),
     h('div', { class: 'md-panel md-l' }),
     h('div', { class: 'md-panel md-r' }),
     h('div', { class: 'md-sparks' }, Array.from({ length: 14 }, (_, i) => h('i', { style: { '--i': String(i) } }))),
     h('div', { class: 'md-text' }, '🚪✨'));
-  screen.append(door);
+  if (ready3d()) {
+    doorEl = h('div', { class: 'door3d', role: 'button', 'aria-label': 'לדלג על הפתיחה' });
+    doorEl.addEventListener('click', endDoor);
+    screen.append(doorEl);
+    offDoor = mount3d(doorEl, 'door', { onDone: endDoor, onTap: endDoor });
+    setTimeout(endDoor, 7000); // רשת ביטחון: הדלת אף פעם לא נשארת מעל הכפתורים
+  } else {
+    doorEl = flatDoor();
+    screen.append(doorEl);
+    setTimeout(() => doorEl.remove(), 2600);
+  }
   buzz([30, 60, 30, 60, 120]);
-  setTimeout(() => door.remove(), 2600);
   gate();
 }

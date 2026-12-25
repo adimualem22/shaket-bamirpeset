@@ -1,5 +1,5 @@
 // Service Worker קליל: שומר את כל האפליקציה במטמון לעבודה גם בלי רשת
-const VERSION = 'shaket-v2.1.0';
+const VERSION = 'shaket-v3.0.0';
 const ASSETS = [
   './',
   './css/styles.css',
@@ -27,8 +27,9 @@ const ASSETS = [
   './js/core/deck.js',
   './js/core/engine.js',
   './js/core/gender.js',
-  './js/core/map.js',
+  './js/core/journey.js',
   './js/core/sfx.js',
+  './js/core/stage3d.js',
   './js/core/store.js',
   './js/core/summary.js',
   './js/core/ui.js',
@@ -41,6 +42,7 @@ const ASSETS = [
   './js/data/fresh.js',
   './js/data/journey.js',
   './js/data/knowme.js',
+  './js/data/looks.js',
   './js/data/nolaugh.js',
   './js/data/reverse.js',
   './js/data/sprint.js',
@@ -77,7 +79,12 @@ const ASSETS = [
   './js/games/twister.js',
   './js/games/typing.js',
   './js/games/vote.js',
+  './js/vendor/three.js',
+  './js/w3/assets.js',
+  './js/w3/person.js',
+  './js/w3/world.js',
   './manifest.json',
+  './models/world.dat',
 ];
 
 self.addEventListener('install', (e) => {

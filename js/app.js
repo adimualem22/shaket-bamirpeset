@@ -13,8 +13,9 @@ import { nightSummary, fmtDuration, rivalryTable, balancePick } from './core/sum
 import { editCustomContent, customCount } from './core/custom.js';
 import { openBedroom, voucherPool, voucherFill, agreementDone } from './core/bedroom.js';
 import { genFor } from './data/fresh.js';
-import { avatarEl, openAvatarEditor, drunkOf, DRUNK_LABELS } from './core/avatar.js';
-import { renderMap, posOf } from './core/map.js';
+import { openAvatarEditor, drunkOf, drunkLabel } from './core/avatar.js';
+import { posOf, nodeCount, stageOfNode, ZONES } from './core/journey.js';
+import { mount as mount3d, refresh as refresh3d, preload as preload3d, debug as debug3d } from './core/stage3d.js';
 
 const HEATS = [
   ['calm', '😌 רגוע'],
@@ -159,6 +160,7 @@ function go(v) {
   if (view === 'game' && v !== 'game') stopGame();
   if (swUpdatePending && v !== 'game') { window.location.reload(); return; }
   view = v;
+  main.classList.remove('mapview');
   main.scrollTop = 0;
   applyHeat();
   renderNav();
@@ -172,13 +174,14 @@ function go(v) {
 // ---------- מסך פתיחה ----------
 function renderSetup() {
   clear(main);
+  const setupHost = h('div', { class: 'duo3d' });
   const n0 = h('input', { type: 'text', maxlength: '16', placeholder: 'השם שלו', value: state.players[0].name, autocomplete: 'off', enterkeyhint: 'next' });
   const n1 = h('input', { type: 'text', maxlength: '16', placeholder: 'השם שלה', value: state.players[1].name, autocomplete: 'off', enterkeyhint: 'done' });
   n0.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); n1.focus(); } });
   n1.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); n1.blur(); } });
   main.append(
     h('div', { class: 'hero' },
-      h('img', { class: 'logo', src: './icons/icon.svg', alt: '' }),
+      setupHost,
       h('h1', null, 'שקט במרפסת'),
       h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 25 מיני-משחקים וחדר בריחה של 15 פרקים, מתחיל רגוע ונגמר בסף רתיחה.')),
     h('div', { class: 'card stack' },
@@ -196,6 +199,7 @@ function renderSetup() {
       go('home');
     }, 'primary huge block'),
   );
+  mountDuo(setupHost);
 }
 
 // ---------- בית ----------
@@ -252,21 +256,35 @@ function renderHomeKeep() {
   main.scrollTop = y;
 }
 
-function renderHome() {
-  clear(main);
+function modeTabs() {
   const tabs = h('div', { class: 'tabs seg' });
   [['free', '🎲 משחק חופשי'], ['journey', '🧭 מסע']].forEach(([m, label]) => {
     tabs.append(h('button', { type: 'button', class: state.mode === m ? 'on' : '', onclick: () => { state.mode = m; save(); buzz(HAPTIC.tap); go('home'); } }, label));
   });
-  main.append(playersPanel(), tabs);
-  if (state.mode === 'journey') renderJourney();
-  else renderFree();
+  return tabs;
+}
+
+function renderHome() {
+  clear(main);
+  if (state.mode === 'journey') { renderJourney(); return; }
+  const host = h('div', { class: 'duo3d' });
+  main.append(modeTabs(), h('div', { class: 'duo-card' }, host, playersPanel()));
+  renderFree();
   main.append(h('div', { class: 'card stack bed-card', style: { marginTop: '16px' } },
     h('b', null, '🚪 מוכנים להיכנס פנימה?'),
     h('div', { class: 'small muted' }, 'מצב חדר שינה: בלי אלכוהול, עם הסכם מיטה (כן/אולי/לא) ושלבים מודרכים. יש כפתור עצירה בכל רגע.'),
     btn(agreementDone() ? '🚪 נכנסים פנימה' : '🤝 הסכם מיטה ונכנסים פנימה', () => enterBedroom(), 'gold block'),
     btn('⏭️ דלג לשלב החם', () => skipToHot(), 'ghost block')));
+  mountDuo(host);
 }
+
+// שתי הדמויות מקרוב, במקום שבו הן נמצאות במסע
+function mountDuo(host, react = null) {
+  const j = state.journey;
+  const pos = typeof j.shown === 'number' && j.shown < nodeCount(STAGES) ? j.shown : 0;
+  mount3d(host, 'duo', { journey: { pos, shown: pos, emoji: '', react }, onTap: (k, p) => { if (k === 'person' && view !== 'game') openAvatarEditor(p, afterEdit); } });
+}
+const afterEdit = () => go(state.setupDone ? 'home' : 'setup');
 
 // כרטיס מודגש: חדר הבריחה, עם ההתקדמות
 function escapeCard() {
@@ -332,7 +350,7 @@ function renderFree() {
 // כפתור "דלג לשלב החם": קופצים לשלב האחרון במסע (סף רתיחה)
 function skipToHot() {
   state.mode = 'journey';
-  state.journey = { stage: STAGES.length - 1, rounds: 0, finished: false, lastGame: null };
+  state.journey = { stage: STAGES.length - 1, rounds: 0, finished: false, lastGame: null, shown: state.journey.shown };
   save();
   buzz(HAPTIC.start);
   toast('קפצנו לשלב החם 🔥');
@@ -376,59 +394,98 @@ function winsOf(p) {
 function playersPanel() {
   const box = h('div', { class: 'players-panel' });
   [0, 1].forEach((p) => {
-    const d = drunkOf(p);
+    const drunk = h('button', { type: 'button' });
+    const paint = () => {
+      const d = drunkOf(p);
+      drunk.className = `drunk-btn d${d}`;
+      drunk.textContent = d ? `🥴 ${drunkLabel(p)}` : `🥴 אני ${g(p, 'שיכור', 'שיכורה')}`;
+    };
+    paint();
+    drunk.addEventListener('click', () => {
+      state.players[p].drunk = (drunkOf(p) + 1) % 4;
+      save();
+      buzz(HAPTIC.ok);
+      applyHeat();
+      paint(); // מעדכנים במקום, בלי לצייר את כל המסך מחדש
+      refresh3d();
+    });
     box.append(h('div', { class: `pcard p${p}` },
-      h('button', { type: 'button', class: 'pav', 'aria-label': `עיצוב הדמות של ${name(p)}`, onclick: () => openAvatarEditor(p, () => go('home')) }, avatarEl(p, { size: 96 })),
-      h('div', { class: `pname who${p}` }, name(p)),
-      h('div', { class: 'small muted' }, `🏆 ${winsOf(p)} · 🥤 ${state.stats[p].sips}`),
-      h('button', { type: 'button', class: `drunk-btn d${d}`, onclick: () => {
-        state.players[p].drunk = (d + 1) % 4;
-        save();
-        buzz(HAPTIC.ok);
-        applyHeat();
-        go('home');
-      } }, d ? `🥴 ${DRUNK_LABELS[d]}` : '🥴 אני שיכור/ה'),
-      h('button', { type: 'button', class: 'linkbtn', onclick: () => openAvatarEditor(p, () => go('home')) }, '🎨 עיצוב')));
+      h('div', { class: 'pc-top' },
+        h('span', { class: `pname who${p}` }, name(p)),
+        h('span', { class: 'small' }, `🏆 ${winsOf(p)}`),
+        h('button', { type: 'button', class: 'pc-edit', 'aria-label': `עיצוב הדמות של ${name(p)}`, onclick: () => { buzz(HAPTIC.tap); openAvatarEditor(p, afterEdit); } }, '🎨')),
+      drunk));
   });
   return box;
 }
 
 function renderJourney() {
   const j = state.journey;
-  const host = h('div', { class: 'stack' });
+  main.classList.add('mapview');
+  const pos = posOf(STAGES, j);
+  const last = nodeCount(STAGES) - 1;
+  const atDoor = j.finished || pos === last;
+  const game = atDoor ? null : journeyNext();
   const chem = Math.max(0, Math.min(100, state.chem || 0));
-  main.append(h('div', { class: 'chem' },
-    h('div', { class: 'small' }, `💞 כימיה משותפת ${chem}%`),
-    h('div', { class: 'progress' }, h('i', { style: { width: `${chem}%`, background: 'linear-gradient(90deg,#ff4fd8,#ff2d55)' } })),
-    h('div', { class: 'small muted' }, chem >= 100 ? 'הדלת הקסומה נפתחה' : 'כל משחק ביחד ממלא. כשהמד מלא הדלת נפתחת מעצמה')),
-  host);
+  const si = stageOfNode(STAGES, pos);
+  const play = () => { buzz(HAPTIC.start); if (atDoor) enterBedroom(); else startGame(journeyNext().id); };
+
+  const host = h('div', { class: 'map3d' });
+  const top = h('div', { class: 'hud-top' },
+    modeTabs(),
+    h('div', { class: 'chem', role: 'img', 'aria-label': `כימיה משותפת ${chem} אחוז` },
+      h('span', null, '💞'), h('div', { class: 'progress' }, h('i', { style: { width: `${chem}%` } })), h('b', null, `${chem}%`)));
+  const side = h('div', { class: 'hud-side' },
+    h('button', { type: 'button', class: 'hud-btn', onclick: () => stagesSheet() }, h('span', null, '🧭'), 'שלבים'),
+    h('button', { type: 'button', class: 'hud-btn hot', onclick: () => skipToHot() }, h('span', null, '🔥'), 'לשלב החם'));
+  const bottom = h('div', { class: 'hud-bottom' },
+    playersPanel(),
+    h('div', { class: 'hud-card' },
+      h('div', { class: 'hud-zone' }, `${ZONES[si].emoji} ${ZONES[si].name} · ${STAGES[si].name}`),
+      h('div', { class: 'hud-title' }, atDoor ? 'הגעתם לדלת הקסומה' : `שניכם הולכים ל${game.title} ${game.emoji}`),
+      h('div', { class: 'hud-play' },
+        btn(atDoor ? '🚪 נכנסים פנימה' : '▶ יוצאים לדרך', play, 'primary huge'),
+        atDoor ? null : h('button', { type: 'button', class: 'btn hud-dice', 'aria-label': 'להחליף משחק', onclick: () => { buzz(HAPTIC.tap); journeyNext(true); go('home'); } }, '🎲'))));
+  main.append(host, top, side, bottom);
+
+  const shown = typeof j.shown === 'number' ? j.shown : pos;
+  j.shown = pos;
+  if (shown !== pos) { save(); if (shown < pos) buzz([20, 40, 20]); }
+  mount3d(host, 'map', {
+    journey: { pos, shown, emoji: game ? game.emoji : '' },
+    insets: () => ({ top: top.offsetHeight, bottom: bottom.offsetHeight + 14 }),
+    onWalk: (on) => { if (!on) buzz(HAPTIC.ok); },
+    onTap: (kind, data) => {
+      if (kind === 'person') openAvatarEditor(data, afterEdit);
+      else if (kind === 'play') play();
+      else if (kind === 'door') enterBedroom();
+      else if (kind === 'node') toast(data < pos ? 'כאן כבר הייתם ✓' : 'עוד לא הגעתם לכאן. גוררים כדי להציץ קדימה 👀');
+    },
+  });
   if (chem >= 100 && !state.chemOpened) {
     state.chemOpened = true;
     save();
-    setTimeout(() => { if (view === 'home') enterBedroom(); }, 1400);
+    toast('💞 הכימיה מלאה! הדלת נפתחת...', 2600);
+    setTimeout(() => { if (view === 'home' && !document.querySelector('.overlay')) enterBedroom(); }, 3000);
   }
-  const game = j.finished ? null : journeyNext();
-  renderMap(host, {
-    stages: STAGES,
-    journey: j,
-    game,
-    scrollEl: main,
-    lastWin: state.lastWin,
-    onPlay: () => startGame(journeyNext().id),
-    onReroll: () => { journeyNext(true); go('home'); },
-    onDoor: () => enterBedroom(),
-  });
-  const jump = h('div', { class: 'chips', style: { marginTop: '12px' } });
+}
+
+// קפיצה לשלב
+function stagesSheet() {
+  buzz(HAPTIC.tap);
+  const j = state.journey;
+  const body = h('div', { class: 'stack' }, h('h2', { class: 'center' }, '🧭 לאיזה שלב קופצים?'));
   STAGES.forEach((st, i) => {
-    jump.append(h('button', { type: 'button', class: `chip ${i === j.stage && !j.finished ? 'on' : ''}`, onclick: () => {
+    body.append(h('button', { type: 'button', class: `btn block stage-row ${i === j.stage && !j.finished ? 'on' : ''}`, onclick: () => {
       state.journey = { stage: i, rounds: 0, finished: false, lastGame: null, shown: j.shown };
       save();
-      buzz(HAPTIC.tap);
+      buzz(HAPTIC.ok);
+      o.close();
       go('home');
-    } }, `${st.emoji} ${st.name}`));
+    } }, h('span', { class: 'sr-em' }, ZONES[i].emoji), h('span', null, h('b', null, `${st.name}`), h('small', null, `${ZONES[i].name} · ${st.desc}`))));
   });
-  main.append(h('div', { class: 'small muted', style: { marginTop: '12px' } }, 'קפיצה לשלב:'), jump,
-    h('p', { class: 'small muted' }, 'או לבחור משחק חופשי: עברו ל"משחק חופשי" למעלה.'));
+  body.append(btn('סגירה', () => o.close(), 'ghost block'));
+  const o = sheet(body);
 }
 
 function journeyAdvance(gameId) {
@@ -564,6 +621,7 @@ function startGame(id) {
   if (!gm) return;
   stopGame();
   view = 'game';
+  main.classList.remove('mapview');
   applyHeat();
   renderNav();
   renderTopbar();
@@ -593,19 +651,24 @@ function endScreen(gm, result, adv) {
   const root = current?.root;
   if (!root) return;
   clear(root);
-  const journey = state.mode === 'journey' && !state.journey.finished;
+  const journey = state.mode === 'journey';
+  const w = result?.winner;
+  const endHost = h('div', { class: 'duo3d end3d' });
   put(root, 
     h('div', { class: 'card glow stack center' },
-      h('div', { style: { fontSize: '48px' } }, gm.emoji),
-      h('h2', null, 'הסיבוב נגמר'),
+      endHost,
+      h('h2', null, w === 0 || w === 1 ? `${gm.emoji} ${name(w)} ${g(w, 'ניצח', 'ניצחה')}!` : `${gm.emoji} תיקו! שניכם ביחד`),
       result?.title ? h('p', { class: 'muted' }, result.title) : null,
-      journey ? h('div', { class: 'small muted' }, `${STAGES[state.journey.stage].emoji} ${STAGES[state.journey.stage].name} · ${state.journey.rounds}/${STAGES[state.journey.stage].rounds}`) : null),
+      journey && !state.journey.finished ? h('div', { class: 'small muted' }, `${STAGES[state.journey.stage].emoji} ${STAGES[state.journey.stage].name} · ${state.journey.rounds}/${STAGES[state.journey.stage].rounds}`) : null),
     journey ? btn('🗺️ חזרה למפה, ממשיכים ביחד', () => go('home'), 'primary huge block') : null,
     adv === 'done' ? btn('🎟️ לכספת השוברים', () => go('vault'), 'gold huge block') : null,
     adv === 'done' ? btn('📊 סיכום הלילה', () => openSummary(), 'block') : null,
     btn(`🔁 עוד סיבוב של ${gm.title}`, () => startGame(gm.id), `${journey ? '' : 'primary huge '}block`),
-    btn('🎮 משחק אחר', () => go('home'), 'ghost block'),
+    journey ? null : btn('🎮 משחק אחר', () => go('home'), 'ghost block'),
   );
+  root.scrollTop = 0;
+  main.scrollTop = 0;
+  mountDuo(endHost, { w: w === 0 || w === 1 ? w : null });
 }
 
 // ---------- סיכום הלילה ----------
@@ -971,11 +1034,13 @@ window.__shaketDebug = {
   go,
   startGame,
   showPenalty,
+  get d3() { return debug3d(); },
 };
 
 // ---------- הפעלה ----------
 document.body.classList.add('ready');
 go(state.setupDone ? 'home' : 'setup');
+preload3d();
 // קיצור דרך מהאייקון: index.html#escape פותח ישר את חדר הבריחה
 if (state.setupDone && location.hash === '#escape') {
   window.history.replaceState(null, '', location.pathname + location.search);

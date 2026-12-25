@@ -575,33 +575,6 @@ button:disabled { opacity: .45; }
 .bed-dark { flex: 1; background: #000; display: grid; place-items: end center; padding: 20px; color: #1a1a1a; font-size: 14px; }
 
 
-/* ---------- דמויות ומפה ---------- */
-.av { display: inline-block; line-height: 0; }
-.av-svg { width: 100%; height: 100%; overflow: visible; }
-.av-d1 .av-svg { transform-origin: 50% 100%; animation: avSway 2.6s ease-in-out infinite; }
-.av-d2 .av-svg { transform-origin: 50% 100%; animation: avSway 1.8s ease-in-out infinite; }
-.av-d3 .av-svg { transform-origin: 50% 100%; animation: avSway 1.2s ease-in-out infinite; }
-@keyframes avSway { 0%,100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
-.av-d2 .av-svg { --amp: 5deg; } .av-d3 .av-svg { --amp: 9deg; }
-.av.walking .av-body { transform-origin: 50% 0; animation: avStep .35s ease-in-out infinite alternate; }
-.av.walking { animation: avBob .35s ease-in-out infinite alternate; }
-@keyframes avBob { from { margin-top: 0; } to { margin-top: -5px; } }
-@keyframes avStep { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
-.players-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-.pcard { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
-.pcard.p0 { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p0) 40%, transparent); }
-.pcard.p1 { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p1) 40%, transparent); }
-.pav { background: none; border: 0; padding: 0; }
-.pname { font-weight: 900; }
-.drunk-btn { border: 1px solid var(--line); background: var(--card2); color: var(--text); border-radius: 999px; font: inherit; font-weight: 800; padding: 6px 12px; }
-.drunk-btn.d1 { background: #3a2a10; } .drunk-btn.d2 { background: #4a1d2c; } .drunk-btn.d3 { background: #5a0f24; box-shadow: 0 0 14px #ff2d55aa; }
-.linkbtn { background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; }
-.map-wrap { overflow-x: auto; margin-top: 12px; border-radius: 18px; }
-.map-stage { position: relative; margin: 0 auto; border-radius: 18px; overflow: hidden; }
-.map-av { position: absolute; left: 0; top: 0; will-change: transform; }
-.map-cur circle { animation: mapPulse 1.2s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
-@keyframes mapPulse { from { transform: scale(1); } to { transform: scale(1.12); } }
-
 /* דלת קסמים */
 .magic-door { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; background: #000; animation: mdFade 2.6s forwards; }
 .md-panel { position: absolute; top: 0; bottom: 0; width: 50%; background: linear-gradient(180deg, #2a0a12, #12040a); box-shadow: inset 0 0 40px #e11d4866; transition: transform 1.4s cubic-bezier(.6,0,.2,1) .5s; }
@@ -619,8 +592,73 @@ button:disabled { opacity: .45; }
 @keyframes mdSpark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(0); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(170px); } }
 @keyframes mdFade { 0%,70% { opacity: 1; } 100% { opacity: 0; } }
 
-.chem { display: grid; gap: 4px; margin-bottom: 10px; }
-.map-av.react-win .av-svg { animation: avJump .6s ease-in-out 4; }
-.map-av.react-lose .av-svg { animation: avDroop 2.4s ease-in-out forwards; transform-origin: 50% 100%; }
-@keyframes avJump { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-16px) rotate(4deg); } }
-@keyframes avDroop { to { transform: rotate(-6deg) scaleY(.94); filter: saturate(.55) brightness(.85); } }
+
+/* ---------- עולם תלת־ממדי ---------- */
+.host3d { position: relative; overflow: hidden; background: linear-gradient(180deg, #1a1348, #4a2a78 55%, #251a58); }
+.c3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.host3d.loading::after { content: 'מדליקים את האורות...'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--moon, #ffe7ad); font-weight: 700; animation: ld3 1.2s ease-in-out infinite alternate; }
+@keyframes ld3 { from { opacity: .4; } to { opacity: 1; } }
+.host3d.no3d .c3d { display: none; }
+.host3d.no3d::after { content: '👫'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 96px; animation: none; opacity: 1; }
+
+main.mapview { padding: 0; overflow: hidden; }
+.map3d { position: absolute; inset: 0; }
+.hud-top, .hud-bottom, .hud-side { position: absolute; left: 0; right: 0; z-index: 3; pointer-events: none; }
+.hud-top > *, .hud-bottom > *, .hud-side > * { pointer-events: auto; }
+.hud-top { top: 0; padding: 6px 12px 0; display: grid; gap: 6px; }
+.hud-top .chem { pointer-events: none; }
+.chem { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 10px; border-radius: 999px; background: rgba(20, 14, 52, .62); }
+.chem .progress { flex: 1; height: 8px; }
+.chem .progress > i { background: linear-gradient(90deg, #ff4fd8, #ff2d55); }
+.hud-side { left: auto; right: 10px; top: 96px; display: grid; gap: 8px; justify-items: center; }
+.hud-btn { width: 58px; min-height: 56px; display: grid; justify-items: center; align-content: center; gap: 1px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(24, 17, 62, .78); color: var(--text); font: inherit; font-size: 11px; font-weight: 700; line-height: 1.15; }
+.hud-btn span { font-size: 22px; }
+.hud-btn.hot { background: linear-gradient(180deg, rgba(190, 30, 76, .88), rgba(110, 12, 48, .88)); }
+.hud-btn:active { transform: scale(.94); }
+.hud-bottom { bottom: 0; padding: 26px 10px calc(env(safe-area-inset-bottom) * 0 + 10px); display: grid; gap: 8px; background: linear-gradient(180deg, transparent, rgba(13, 9, 38, .82) 40%); }
+.hud-card { display: grid; gap: 4px; text-align: center; }
+.hud-zone { font-size: 13px; color: var(--muted); font-weight: 700; }
+.hud-title { font-family: var(--display, inherit); font-size: 21px; line-height: 1.2; color: var(--moon, #ffe7ad); }
+.hud-play { display: flex; gap: 8px; margin-top: 4px; }
+.hud-play .huge { flex: 1; min-height: 58px; }
+.hud-dice { flex: 0 0 62px; min-height: 58px; font-size: 26px; padding: 0; }
+
+.players-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pcard { display: grid; gap: 5px; padding: 6px 8px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--pc) 42%, transparent); background: rgba(24, 17, 62, .8); }
+.pcard.p0 { --pc: var(--p0); } .pcard.p1 { --pc: var(--p1); }
+.pc-top { display: flex; align-items: center; gap: 6px; }
+.pname { font-weight: 900; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-edit { border: 0; border-radius: 12px; width: 36px; height: 32px; font-size: 17px; background: rgba(255, 255, 255, .1); }
+.drunk-btn { width: 100%; min-height: 38px; border: 0; background: rgba(255, 255, 255, .1); color: var(--text); border-radius: 12px; font: inherit; font-size: 15px; font-weight: 800; padding: 4px 6px; }
+.drunk-btn:active, .pc-edit:active { transform: scale(.96); }
+.drunk-btn.d1 { background: #8a5a12; } .drunk-btn.d2 { background: #a83a4a; } .drunk-btn.d3 { background: #c4163a; box-shadow: 0 0 16px #ff2d5599; }
+
+.duo-card { margin: 10px 0 4px; border-radius: 24px; overflow: hidden; border: 1px solid var(--line); background: rgba(24, 17, 62, .8); }
+.duo-card .players-panel { padding: 8px; }
+.duo3d { height: 250px; }
+.hero .duo3d, .end3d { border-radius: 24px; border: 1px solid var(--line); }
+.end3d { height: min(38vh, 320px); width: 100%; }
+.stage-row { display: flex; align-items: center; gap: 12px; text-align: start; justify-content: flex-start; min-height: 60px; }
+.stage-row > span:last-child { display: grid; gap: 1px; } .stage-row small { font-weight: 400; color: var(--muted); }
+.stage-row.on { box-shadow: inset 0 0 0 2px var(--accent); } .sr-em { font-size: 28px; }
+
+/* עורך הדמות */
+.overlay.sheet .ed-card { padding: 0 0 env(safe-area-inset-bottom); overflow: hidden; max-height: 94dvh; }
+.ed { display: flex; flex-direction: column; height: 94dvh; }
+.ed3d { flex: 1 1 44%; min-height: 200px; }
+.ed-name { padding: 10px 12px 4px; } .ed-name .btn { flex: 0 0 auto; }
+.ed-rows { flex: 0 1 46%; overflow-y: auto; overscroll-behavior: contain; padding: 6px 12px 18px; gap: 10px; }
+.ed-row { display: grid; gap: 5px; }
+.ed-strip { display: flex; gap: 8px; overflow-x: auto; padding: 3px 2px 5px; scrollbar-width: none; } .ed-strip::-webkit-scrollbar { display: none; }
+.ed-strip .chip { flex: 0 0 auto; min-height: 42px; }
+.dot { flex: 0 0 42px; height: 42px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .28); padding: 0; }
+.dot.on { border-color: #fff; box-shadow: 0 0 0 3px var(--accent); }
+
+.door3d { position: absolute; inset: 0; z-index: 5; transition: opacity .4s; }
+.door3d.out { opacity: 0; pointer-events: none; }
+
+/* הניווט נכנס תמיד לרוחב המסך, כולל ההגדרות */
+@media (max-width: 480px) { .navrow .brand-word { display: none; } .navbtns { flex: 1; justify-content: space-between; } .navrow .iconbtn { white-space: nowrap; min-height: 44px; min-width: 44px; } }
+
+/* הודעה קופצת לא חוסמת לחיצות, גם כשהיא כבר נעלמה */
+.toast { pointer-events: none; }
