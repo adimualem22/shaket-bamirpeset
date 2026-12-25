@@ -527,12 +527,6 @@ button:disabled { opacity: .45; }
 .voucher-chips .chip, .chips .chip.vc { white-space: normal; text-align: start; line-height: 1.35; }
 
 /* ---------- המשחקים החדשים ---------- */
-.bomb { min-height: 70vh; justify-content: center; gap: 18px; }
-.bomb-icon { font-size: 110px; line-height: 1; transition: transform .1s; }
-.bomb-icon.beat { animation: beat .18s ease-out; }
-.bomb-icon.boom { animation: boom .7s ease-out forwards; }
-.bomb-who { font-size: 30px; font-weight: 900; }
-.bomb-pass { min-height: 120px; font-size: 26px; }
 @keyframes beat { 40% { transform: scale(1.18); filter: drop-shadow(0 0 18px var(--bad)); } }
 @keyframes boom { 30% { transform: scale(2.2) rotate(-8deg); opacity: 1; } 100% { transform: scale(3); opacity: 0; } }
 
@@ -691,8 +685,6 @@ main.mapview { padding: 0; overflow: hidden; }
 .die.sm { width: 30px; height: 30px; padding: 4px; border-radius: 8px; vertical-align: middle; box-shadow: 0 2px 0 #a99a7e; } .die.sm i { width: 6px; height: 6px; }
 .die.hit { box-shadow: 0 0 0 3px var(--gold), 0 0 20px var(--gold); } .die.dim { opacity: .4; }
 .bid { display: inline-flex; align-items: center; gap: 6px; font-size: 22px; }
-.liar-step { display: flex; align-items: center; justify-content: center; gap: 18px; } .liar-step .btn { width: 60px; font-size: 26px; padding: 0; } .liar-n { font-size: 40px; min-width: 56px; }
-.liar-faces { display: flex; justify-content: center; gap: 5px; } .dieb { border: 0; background: none; padding: 5px; border-radius: 14px; } .dieb .die { width: 38px; height: 38px; padding: 5px; border-radius: 10px; } .dieb .die i { width: 7px; height: 7px; } .dieb.on { background: var(--accent); }
 .horse-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 8px 12px; border-radius: 16px; border: 2px solid transparent; background: rgba(255, 255, 255, .07); color: var(--text); font: inherit; font-size: 17px; text-align: start; }
 .horse-row b { flex: 1; } .horse-row.on { border-color: var(--hc); background: color-mix(in srgb, var(--hc) 22%, transparent); } .horse-row:disabled { opacity: .4; }
 .hr-n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #16121f; font-weight: 900; }

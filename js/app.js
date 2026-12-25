@@ -14,7 +14,7 @@ import { editCustomContent, customCount } from './core/custom.js';
 import { openBedroom, bedroomBack, voucherPool, voucherFill, agreementDone } from './core/bedroom.js';
 import { openAvatarEditor, drunkOf, drunkLabel } from './core/avatar.js';
 import { initBack, armExit } from './core/back.js';
-import { posOf, nodeCount, stageOfNode, ZONES } from './core/journey.js';
+import { posOf, nodeCount, stageOfNode, ZONES, newJourney, fixJourney, currentId, skipCurrent } from './core/journey.js';
 import { mount as mount3d, refresh as refresh3d, preload as preload3d, debug as debug3d } from './core/stage3d.js';
 
 const HEATS = [
@@ -174,7 +174,7 @@ async function skipGame() {
   if (!(await sureToLeave('לדלג על המשחק הזה ולעבור לאחר?', '⏭ כן, מדלגים'))) return;
   const id = current.id;
   buzz(HAPTIC.start);
-  if (state.mode === 'journey' && !state.journey.finished) { startGame(journeyNext(true).id); return; }
+  if (state.mode === 'journey' && !state.journey.finished) { const nx = journeySkip(); if (nx) startGame(nx.id); else go('home'); return; }
   skipped.add(id);
   const pool = () => filteredGames().filter((gm) => !skipped.has(gm.id));
   if (!pool().length) { skipped.clear(); skipped.add(id); }
@@ -233,7 +233,7 @@ function renderSetup() {
     h('div', { class: 'hero' },
       setupHost,
       h('h1', null, 'שקט במרפסת'),
-      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 26 מיני-משחקים וחדר בריחה של 15 פרקים, מתחיל רגוע ונגמר בסף רתיחה.')),
+      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 24 מיני-משחקים וחדר בריחה של 15 פרקים, מתחיל רגוע ונגמר בסף רתיחה.')),
     h('div', { class: 'card stack' },
       h('label', { class: 'field' }, '🙋‍♂️ השם שלו', n0),
       h('label', { class: 'field' }, '🙋‍♀️ השם שלה', n1),
@@ -264,10 +264,10 @@ const CATS = [
 ];
 const GAME_CAT = {
   story: 'talk', forehead: 'talk', taboo: 'talk', vote: 'talk', knowme: 'talk', truths: 'talk', nolaugh: 'talk', reverse: 'talk', bottle: 'talk', escape: 'talk',
-  clock: 'speed', reflex: 'speed', bomb: 'speed', sprint: 'speed', typing: 'speed', rhythm: 'speed',
+  clock: 'speed', reflex: 'speed', sprint: 'speed', typing: 'speed', rhythm: 'speed',
   simon: 'brain', trivia: 'brain', battleship: 'brain', drawing: 'brain',
   twister: 'touch', steady: 'touch', tower: 'touch', balloon: 'touch',
-  brim: 'touch', wire: 'touch', mines: 'talk', hotcold: 'touch', poison: 'brain', liar: 'brain', horses: 'speed', roulette: 'speed',
+  brim: 'touch', wire: 'touch', mines: 'talk', hotcold: 'touch', poison: 'brain', horses: 'speed', roulette: 'speed',
 };
 function isFav(id) { return Array.isArray(state.favs) && state.favs.includes(id); }
 function toggleFav(id) {
@@ -401,44 +401,70 @@ function renderFree() {
 // כפתור "דלג לשלב החם": קופצים לשלב האחרון במסע (סף רתיחה)
 function skipToHot() {
   state.mode = 'journey';
-  state.journey = { stage: STAGES.length - 1, rounds: 0, finished: false, lastGame: null, shown: state.journey.shown };
+  state.journey = newJourney(STAGES, STAGES.length - 1, state.journey.shown);
   save();
   buzz(HAPTIC.start);
   toast('קפצנו לשלב החם 🔥');
   go('home');
 }
 
-function nextJourneyGame() {
-  const st = STAGES[state.journey.stage];
-  const no = state.journey.skipped || [];
-  const opts = st.games.filter((id) => id !== state.journey.lastGame && !no.includes(id));
-  const list = opts.length ? opts : st.games;
-  // מאזן חכם: מי שמפגר מקבל משחק שהוא חזק בו
-  const bal = balancePick(list, state.log, state.rivalry?.gameWins);
-  if (bal && Math.random() < 0.7) {
-    pendingNote = `⚖️ מאזן חכם: ${name(bal.p)} ${g(bal.p, 'מפגר', 'מפגרת')} הערב, אז בחרתי משחק ש${g(bal.p, 'הוא', 'היא')} ${g(bal.p, 'חזק', 'חזקה')} בו`;
-    return bal.id;
-  }
-  return pick(list);
-}
 let pendingNote = null;
 
-// המשחק הבא בצומת הנוכחי של המפה (נשמר, כדי שלא יתחלף בכל ציור)
-function journeyNext(reroll = false) {
-  const j = state.journey;
+// המשחק בצומת הנוכחי של המפה. הסדר נקבע מראש במסלול, וכל משחק מופיע במסע פעם אחת.
+function journeyNext() {
+  const j = fixJourney(STAGES, state.journey);
   const pos = posOf(STAGES, j);
-  if (!j.next || j.next.pos !== pos || !byId[j.next.id] || reroll) {
-    // מה שדילגתם עליו לא חוזר באותו שלב, עד שכל המשחקים של השלב נגמרו
-    if (j.skippedStage !== j.stage) { j.skipped = []; j.skippedStage = j.stage; }
-    if (reroll && j.next && j.next.pos === pos) {
-      j.skipped.push(j.next.id);
-      if (STAGES[j.stage].games.every((g0) => g0 === j.lastGame || j.skipped.includes(g0))) j.skipped = [j.next.id];
+  if (j.balanced !== pos) {
+    j.balanced = pos;
+    // מאזן חכם: מי שמפגר מקבל קודם משחק שהוא חזק בו, מתוך מה שנשאר בשלב
+    const list = j.route[j.stage];
+    const bal = balancePick(list.slice(j.rounds).filter((id) => !j.skipped.includes(id)), state.log, state.rivalry?.gameWins);
+    if (bal && Math.random() < 0.7) {
+      const at = list.indexOf(bal.id);
+      [list[j.rounds], list[at]] = [list[at], list[j.rounds]];
+      pendingNote = `⚖️ מאזן חכם: ${name(bal.p)} ${g(bal.p, 'מפגר', 'מפגרת')} הערב, אז בחרתי משחק ש${g(bal.p, 'הוא', 'היא')} ${g(bal.p, 'חזק', 'חזקה')} בו`;
     }
-    const id = nextJourneyGame();
-    j.next = { pos, id };
     save();
   }
-  return byId[j.next.id];
+  return byId[currentId(j)];
+}
+
+// דלג במסע: משחק אחר באותו צומת, והמשחק הזה יחכה בסוף השלב. דילגתם על כל מה שנשאר? ממשיכים הלאה.
+function journeySkip() {
+  const j = fixJourney(STAGES, state.journey);
+  pendingNote = null;
+  if (skipCurrent(j)) {
+    const up = stageUp(j);
+    toast(up ? `דילגתם על כל מה שנשאר בשלב, ממשיכים ל${ZONES[j.stage].name} ${ZONES[j.stage].emoji}` : 'דילגתם על כל מה שנשאר, הגעתם לדלת 🚪', 2600);
+  }
+  save();
+  applyHeat();
+  return j.finished ? null : journeyNext();
+}
+
+function stageUp(j) {
+  if (j.stage >= STAGES.length - 1) { j.finished = true; return false; }
+  j.stage += 1;
+  j.rounds = 0;
+  j.skipped = [];
+  return true;
+}
+
+// להתחיל את המסע מהתחלה: סדר משחקים חדש, הכימיה והשכרות מתאפסות. שמות, דמויות, שוברים וניקוד נשארים.
+async function restartJourney() {
+  buzz(HAPTIC.tap);
+  if (!await confirmBox('להתחיל את המסע מהתחלה? חוזרים למרפסת, עם סדר משחקים חדש, ומד הכימיה מתאפס. השמות, הדמויות, השוברים והניקוד נשארים.', '🔄 כן, מהתחלה', 'ביטול')) return false;
+  state.mode = 'journey';
+  state.journey = newJourney(STAGES, 0, 0);
+  state.chem = 0;
+  state.chemOpened = false;
+  state.players.forEach((p) => { p.drunk = 0; });
+  save();
+  applyHeat();
+  buzz(HAPTIC.start);
+  toast('מסע חדש יצא לדרך 🌙');
+  go('home');
+  return true;
 }
 
 function winsOf(p) {
@@ -475,13 +501,13 @@ function playersPanel() {
 }
 
 function renderJourney() {
-  const j = state.journey;
+  const j = fixJourney(STAGES, state.journey);
   main.classList.add('mapview');
   const pos = posOf(STAGES, j);
   const last = nodeCount(STAGES) - 1;
   const atDoor = j.finished || pos === last;
   const game = atDoor ? null : journeyNext();
-  const chem = Math.max(0, Math.min(100, state.chem || 0));
+  const chem = Math.round(Math.max(0, Math.min(100, state.chem || 0)));
   const si = stageOfNode(STAGES, pos);
   const play = () => { buzz(HAPTIC.start); if (atDoor) enterBedroom(); else startGame(journeyNext().id); };
 
@@ -492,15 +518,16 @@ function renderJourney() {
       h('span', null, '💞'), h('div', { class: 'progress' }, h('i', { style: { width: `${chem}%` } })), h('b', null, `${chem}%`)));
   const side = h('div', { class: 'hud-side' },
     h('button', { type: 'button', class: 'hud-btn', onclick: () => stagesSheet() }, h('span', null, '🧭'), 'שלבים'),
+    h('button', { type: 'button', class: 'hud-btn', onclick: () => restartJourney() }, h('span', null, '🔄'), 'מהתחלה'),
     h('button', { type: 'button', class: 'hud-btn hot', onclick: () => skipToHot() }, h('span', null, '🔥'), 'לשלב החם'));
   const bottom = h('div', { class: 'hud-bottom' },
     playersPanel(),
     h('div', { class: 'hud-card' },
-      h('div', { class: 'hud-zone' }, `${ZONES[si].emoji} ${ZONES[si].name} · ${STAGES[si].name}`),
+      h('div', { class: 'hud-zone' }, atDoor ? `${ZONES[si].emoji} עברתם את כל המסע` : `${ZONES[si].emoji} ${ZONES[si].name} · תחנה ${pos + 1} מתוך ${last}`),
       h('div', { class: 'hud-title' }, atDoor ? 'הגעתם לדלת הקסומה' : `שניכם הולכים ל${game.title} ${game.emoji}`),
       h('div', { class: 'hud-play' },
         btn(atDoor ? '🚪 נכנסים פנימה' : '▶ יוצאים לדרך', play, 'primary huge'),
-        atDoor ? null : h('button', { type: 'button', class: 'btn hud-dice', 'aria-label': 'לדלג למשחק אחר', onclick: () => { buzz(HAPTIC.tap); journeyNext(true); go('home'); } }, h('span', null, '⏭'), 'דלג'))));
+        atDoor ? null : h('button', { type: 'button', class: 'btn hud-dice', 'aria-label': 'לדלג למשחק אחר', onclick: () => { buzz(HAPTIC.tap); journeySkip(); go('home'); } }, h('span', null, '⏭'), 'דלג'))));
   main.append(host, top, side, bottom);
 
   const shown = typeof j.shown === 'number' ? j.shown : pos;
@@ -532,35 +559,27 @@ function stagesSheet() {
   const body = h('div', { class: 'stack' }, h('h2', { class: 'center' }, '🧭 לאיזה שלב קופצים?'));
   STAGES.forEach((st, i) => {
     body.append(h('button', { type: 'button', class: `btn block stage-row ${i === j.stage && !j.finished ? 'on' : ''}`, onclick: () => {
-      state.journey = { stage: i, rounds: 0, finished: false, lastGame: null, shown: j.shown };
+      state.journey = newJourney(STAGES, i, j.shown);
       save();
       buzz(HAPTIC.ok);
       o.close();
       go('home');
     } }, h('span', { class: 'sr-em' }, ZONES[i].emoji), h('span', null, h('b', null, `${st.name}`), h('small', null, `${ZONES[i].name} · ${st.desc}`))));
   });
-  body.append(btn('סגירה', () => o.close(), 'ghost block'));
+  body.append(btn('🔄 להתחיל את המסע מהתחלה', async () => { o.close(); await restartJourney(); }, 'block'), btn('סגירה', () => o.close(), 'ghost block'));
   const o = sheet(body);
 }
 
 function journeyAdvance(gameId) {
   if (state.mode !== 'journey' || state.journey.finished) return null;
-  const j = state.journey;
-  j.lastGame = gameId;
+  const j = fixJourney(STAGES, state.journey);
+  if (gameId !== currentId(j)) return null; // סיבוב נוסף של משחק שכבר עברנו לא מקדם
   j.rounds += 1;
-  const st = STAGES[j.stage];
-  if (j.rounds < st.rounds) { save(); return null; }
-  if (j.stage < STAGES.length - 1) {
-    j.stage += 1;
-    j.rounds = 0;
-    j.lastGame = null;
-    save();
-    applyHeat();
-    return 'up';
-  }
-  j.finished = true;
+  if (j.rounds < STAGES[j.stage].rounds) { save(); return null; }
+  const up = stageUp(j);
   save();
-  return 'done';
+  applyHeat();
+  return up ? 'up' : 'done';
 }
 
 function celebrate(kind) {
@@ -687,7 +706,7 @@ function startGame(id) {
     h('div', { class: 'ghead' },
       h('button', { type: 'button', class: 'iconbtn backbtn', 'aria-label': 'חזור, יציאה מהמשחק', onclick: () => backFromGame() }, '→ חזור'),
       h('span', { class: 'tt' }, `${gm.emoji} ${gm.title}`),
-      gm.id === 'escape' ? null : h('button', { type: 'button', class: 'iconbtn skipbtn', 'aria-label': 'לדלג למשחק אחר', onclick: () => skipGame() }, '⏭ דלג')),
+      gm.id === 'escape' && state.mode !== 'journey' ? null : h('button', { type: 'button', class: 'iconbtn skipbtn', 'aria-label': 'לדלג למשחק אחר', onclick: () => skipGame() }, '⏭ דלג')),
     groot);
   main.append(shell);
   current = makeCtx(gm, groot);
@@ -720,6 +739,7 @@ function endScreen(gm, result, adv) {
     journey ? btn('🗺️ חזרה למפה, ממשיכים ביחד', () => go('home'), 'primary huge block') : null,
     adv === 'done' ? btn('🎟️ לכספת השוברים', () => go('vault'), 'gold huge block') : null,
     adv === 'done' ? btn('📊 סיכום הלילה', () => openSummary(), 'block') : null,
+    adv === 'done' ? btn('🔄 מסע חדש מהתחלה', () => restartJourney(), 'block') : null,
     btn(`🔁 עוד סיבוב של ${gm.title}`, () => startGame(gm.id), `${journey ? '' : 'primary huge '}block`),
     journey ? null : btn('🎮 משחק אחר', () => go('home'), 'ghost block'),
   );
@@ -743,9 +763,10 @@ function logGame(id, winner) {
     state.rivalry.gameWins[id] = gw;
   }
   if (state.log.length > 400) state.log.splice(0, state.log.length - 400);
-  // מד כימיה: כל משחק ביחד ממלא, תיקו ממלא יותר
+  // מד כימיה: מתמלא לאורך כל המסע, כך שהדלת נפתחת לבד רק לקראת הסוף. תיקו ממלא קצת יותר.
   const tie = !(winner === 0 || winner === 1);
-  state.chem = Math.min(100, (state.chem || 0) + (tie ? 16 : 11));
+  state.chem = Math.min(100, (state.chem || 0) + (100 / (nodeCount(STAGES) - 1)) * (tie ? 1.2 : 1));
+  if (state.chem > 99.5) state.chem = 100;
   state.lastWin = { w: tie ? null : winner, t: Date.now() };
   save();
 }

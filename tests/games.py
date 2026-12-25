@@ -69,14 +69,6 @@ def poison(g):
             for pick in (2, 6): ready(g); g.locator('.glass').nth(pick).tap(); g.wait_for_timeout(1300)
             ready(g); g.locator('.glass').nth(2).tap(); drank(g)
     finished(g, 'הכוס המורעלת')
-def liar(g):
-    start(g, 'liar', 'מגלגלים 🎲')
-    for r in range(3):
-        ready(g); 
-        if r == 0: shot(g, 'liar-1'); overflow(g, 'קוביות שקרן')
-        check('שקרן: אין "שקרן" בתור הפותח', g.get_by_text('🤥 שקרן! פותחים').count() == 0); g.locator('.groot > .btn.primary').tap(); ready(g); shot(g, 'liar-2'); tap(g, '🤥 שקרן! פותחים'); g.wait_for_timeout(200); shot(g, 'liar-3'); tap(g, 'שותים 🥃'); drank(g)
-        if g.locator('.end3d').count() or g.locator('.overlay').count(): break
-    finished(g, 'קוביות שקרן')
 def horses(g):
     start(g, 'horses', 'להמר 🐎')
     for r in range(3):
@@ -149,7 +141,7 @@ def hotcold(g, tag=''):
     finished(g, 'חם־קר' + tag)
 
 if SMALL: VP = (360, 640)
-ALL = dict(brim=brim, poison=poison, liar=liar, horses=horses, roulette=roulette, mines=mines, wire=wire, hotcold=hotcold)
+ALL = dict(brim=brim, poison=poison, horses=horses, roulette=roulette, mines=mines, wire=wire, hotcold=hotcold)
 with sync_playwright() as pw:
     for n in av or ALL:
         b, g = boot(pw, GL if n == 'hotcold' else NOGL)

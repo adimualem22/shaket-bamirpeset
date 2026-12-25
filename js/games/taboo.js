@@ -5,6 +5,9 @@ import CARDS from '../data/taboo.js';
 import { withCustom } from '../core/custom.js';
 
 const ROUND_SEC = 45;
+// ככל שהערב מתחמם נכנסות עוד מילים, והמילים מהשלב הקודם נשארות: יותר גיוון ופחות חזרות
+const HEATS = { calm: ['calm'], comp: ['calm', 'comp'], spicy: ['comp', 'spicy'] };
+export function tabooPool(cards, heat) { const ok = HEATS[heat]; return ok ? cards.filter((c) => c.h === 'any' || ok.includes(c.h)) : cards; }
 
 export function tabooResult(describer, guesser, hits, fails) {
   const entries = [];
@@ -53,7 +56,7 @@ export default {
       root.append(timer.el, score, card, h('div', { class: 'row' }, okBtn, noBtn));
 
       function next() {
-        const c = ctx.draw('taboo', withCustom('taboo', CARDS));
+        const c = ctx.drawHeat('taboo', tabooPool(withCustom('taboo', CARDS), ctx.heat), 'mix');
         word.textContent = c.w;
         clear(forbidden);
         c.f.forEach((f) => forbidden.append(h('div', { style: { fontSize: '24px', fontWeight: '800', color: 'var(--bad)' } }, `🚫 ${f}`)));

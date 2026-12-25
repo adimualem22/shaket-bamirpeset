@@ -1,45 +1,42 @@
-// מצב מסע: 5 שלבים מתגברים במרפסת
+// מצב מסע: 5 שלבים מתגברים במרפסת.
+// כל משחק מופיע בשלב אחד בדיוק, והמסע עובר בכולם. משחק חדש? להוסיף אותו לשלב אחד כאן, והמפה מתארכת לבד.
 export const STAGES = [
   {
     name: 'רגוע וחימום',
     emoji: '🌙',
     heat: 'calm',
-    rounds: 3,
     desc: 'מתיישבים, מוזגים, צוחקים קצת.',
-    games: ['forehead', 'clock', 'taboo', 'trivia', 'simon', 'steady', 'brim', 'poison', 'horses', 'wire'],
+    games: ['forehead', 'trivia', 'steady', 'horses', 'simon'],
   },
   {
     name: 'תחרותי ואגרסיבי',
     emoji: '⚔️',
     heat: 'comp',
-    rounds: 4,
     desc: 'עכשיו זה אישי. רצפים, נקמות, בלי רחמים.',
-    games: ['taboo', 'typing', 'battleship', 'clock', 'forehead', 'reflex', 'trivia', 'tower', 'liar', 'horses', 'wire', 'mines', 'roulette', 'brim'],
+    games: ['taboo', 'clock', 'typing', 'tower', 'battleship'],
   },
   {
     name: 'כאוס שיכור',
     emoji: '🌀',
     heat: 'mix',
-    rounds: 4,
     chaos: true,
     desc: 'הפתעות בר כל שני סיבובים. הכול מעורבב.',
-    games: ['reverse', 'drawing', 'typing', 'twister', 'bomb', 'simon', 'balloon', 'tower', 'brim', 'mines', 'roulette', 'poison', 'liar', 'horses', 'wire'],
+    games: ['brim', 'balloon', 'roulette', 'reflex', 'escape'],
   },
   {
     name: 'קרוב ומפלירטט',
     emoji: '💞',
     heat: 'spicy',
-    rounds: 3,
     desc: 'הכיסאות מתקרבים, התוכן מתחמם.',
-    games: ['twister', 'drawing', 'reverse', 'knowme', 'bottle', 'truths', 'hotcold', 'poison', 'mines', 'brim'],
+    games: ['reverse', 'drawing', 'wire', 'mines', 'poison'],
   },
   {
     name: 'סף רתיחה',
     emoji: '🔥',
     heat: 'spicy',
-    rounds: 4,
     vouchers: true,
     desc: 'מחרמן במרפסת + ציד שוברים לחדר: כל ניצחון = שובר לכספת.',
-    games: ['taboo', 'twister', 'battleship', 'typing', 'clock', 'knowme', 'bomb', 'bottle', 'hotcold', 'liar', 'roulette', 'brim', 'poison'],
+    games: ['twister', 'knowme', 'truths', 'hotcold', 'bottle'],
   },
 ];
+STAGES.forEach((s) => { s.rounds = s.games.length; });

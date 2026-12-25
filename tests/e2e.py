@@ -81,11 +81,11 @@ with sync_playwright() as pw:
     check('בלי שגיאות (כללי)', not g.errs, g.errs or ''); b.close()
 
     # סיום משחק אמיתי: שותים, מנצח, כימיה, הליכה לצומת הבא
-    b, g = page(pw, {**BASE, 'chem': 80}); g.locator('.hud-play .primary').tap(); g.wait_for_timeout(300)
+    b, g = page(pw, {**BASE, 'chem': 95}); g.locator('.hud-play .primary').tap(); g.wait_for_timeout(300)
     g.evaluate("void __shaketDebug.ctx.finish({title:'בדיקה',winner:0,entries:[{p:1,sips:2,reason:'הפסד'}]})"); g.wait_for_timeout(500); audit(g, 'מסך שתו')
     g.get_by_text('שתינו! המשך').tap(); g.wait_for_timeout(1500); audit(g, 'סוף סיבוב'); shot(g, 'end')
     st = lambda k: g.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).{k}")
-    check('כימיה עלתה ב־11', st('chem') == 91, st('chem')); check('המנצח מגיב בשמחה והמפסיד עצוב', g.evaluate("__shaketDebug.d3.W.players.map(p=>p.mode).join()") == 'cheer,sad')
+    check('כימיה עולה לאט (100 לאורך כל המסע)', st('chem') == 99, st('chem')); check('המנצח מגיב בשמחה והמפסיד עצוב', g.evaluate("__shaketDebug.d3.W.players.map(p=>p.mode).join()") == 'cheer,sad')
     g.get_by_text('חזרה למפה').tap(); g.wait_for_timeout(1600); shot(g, 'walk'); check('הזוג הולך', g.evaluate("!!__shaketDebug.d3.W.walk")); audit(g, 'בזמן הליכה')
     g.wait_for_function("!__shaketDebug.d3.W.walk", timeout=40000); check('הגיעו לצומת 1', g.evaluate("__shaketDebug.d3.W.u") == 1)
     # משחק נוסף ממלא את המד, והדלת נפתחת לבד
@@ -112,7 +112,7 @@ with sync_playwright() as pw:
     g.get_by_role('button', name='הגדרות').tap(); g.wait_for_timeout(250); audit(g, 'הגדרות עם חזור'); back(); check('חזור מההגדרות: הביתה', view() == 'home')
     g.get_by_role('button', name='הולכים למיטה').tap(); g.wait_for_timeout(500); g.locator('.door3d').tap(); g.wait_for_selector('.door3d', state='detached', timeout=8000)
     g.get_by_text('עושים הסכם מיטה').tap(); g.wait_for_timeout(200); g.locator('.pass .btn.primary').tap(); g.wait_for_timeout(200); g.get_by_text('✅ כן').tap(); g.wait_for_timeout(200)
-    check('הסכם: שאלה 2', g.get_by_text('2 מתוך').count() == 1); back(); check('חזור בהסכם: השאלה הקודמת', g.get_by_text('1 מתוך').count() == 1)
+    check('הסכם: שאלה 2', g.locator('.bed-screen').get_by_text('2 מתוך').count() == 1); back(); check('חזור בהסכם: השאלה הקודמת', g.locator('.bed-screen').get_by_text('1 מתוך').count() == 1)
     back(); g.get_by_text('כן, לצאת').tap(); g.wait_for_timeout(400); g.get_by_text('מתחילים את הלילה').tap(); g.wait_for_timeout(300); back(); check('חזור על השאלה לא מתחיל בלי הסכם', g.get_by_text('נכנסים פנימה').count() >= 1 and g.locator('.bed-text').count() == 0)
     back(); check('חזור יוצא מהחדר הביתה', g.locator('.bed-screen').count() == 0 and view() == 'home')
     back(); check('חזור במסך הבית: אזהרה, לא יציאה', 'לצאת מהאפליקציה' in g.locator('.toast').inner_text() and view() == 'home'); g.wait_for_timeout(300); check('הלחיצה הבאה תצא', not g.evaluate('history.state && history.state.g'))
@@ -123,7 +123,7 @@ with sync_playwright() as pw:
 
     # שדרוג מגרסה ישנה: משחק שנמחק שמור כמשחק הבא וכמועדף
     b, g = page(pw, {**BASE, 'favs': ['vote', 'clock'], 'journey': {'stage': 0, 'rounds': 1, 'finished': False, 'lastGame': 'story', 'next': {'pos': 1, 'id': 'vote'}}})
-    g.wait_for_timeout(400); audit(g, 'מפה אחרי מחיקת משחקים'); g.locator('.hud-play .primary').tap(); g.wait_for_timeout(300); check('משחק שנמחק מוחלף', g.evaluate('__shaketDebug.view') == 'game'); check('בלי שגיאות (שדרוג)', not g.errs, g.errs or '')
+    g.wait_for_timeout(400); audit(g, 'מפה אחרי מחיקת משחקים'); g.locator('.hud-play .primary').tap(); g.wait_for_timeout(300); check('משחק שנמחק מוחלף', g.evaluate('__shaketDebug.view') == 'game'); check('ההתקדמות מהגרסה הישנה נשמרת', g.evaluate('__shaketDebug.state.journey.rounds') == 1); check('בלי שגיאות (שדרוג)', not g.errs, g.errs or '')
     # כל שלב במסע מפנה רק למשחקים קיימים
     bad = g.evaluate("Promise.all([import('./js/games/index.js'),import('./js/data/journey.js')]).then(([a,b])=>b.STAGES.flatMap(s=>s.games).filter(x=>!a.byId[x]))"); check('המסע מפנה רק למשחקים קיימים', not bad, bad or '')
     # בקבוק: משחק שלם, ובלי תגיות שלא מולאו
@@ -137,6 +137,30 @@ with sync_playwright() as pw:
     check('בקבוק: טקסטים מלאים ולא חוזרים', len(set(raw)) == 6 and not any(c in ''.join(raw) for c in '[]|{}'), raw); g.get_by_text('לתוצאה').tap(); g.wait_for_timeout(400); check('בקבוק הסתיים', g.locator('.overlay').count() == 1)
     g.evaluate("document.querySelectorAll('.overlay').forEach(o=>o.remove());__shaketDebug.ctx.busy=false"); b.close()
     b, g = page(pw, BASE); g.evaluate("__shaketDebug.startGame('drawing')"); g.get_by_text('🎨 מתחילים').tap(); g.wait_for_timeout(300); g.locator('.pass .btn.primary').tap(); g.wait_for_timeout(300); check('ציור: שתי מילים לבחירה', g.locator('.groot .primary.huge').count() == 2); shot(g, 'draw'); g.locator('.groot .primary.huge').first.tap(); g.wait_for_timeout(300); check('ציור מתחיל', g.locator('canvas:not(.c3d)').count() == 1); check('בלי שגיאות (ציור)', not g.errs, g.errs or ''); b.close()
+
+    # המסע השלם: כל המשחקים, כל אחד פעם אחת, ואז הדלת. אחר כך התחלה מחדש
+    b, g = page(pw, {**BASE, 'journey': {'stage': 0, 'rounds': 0, 'finished': False}}); sj = lambda k: g.evaluate(f"__shaketDebug.state.{k}"); g.evaluate('__shaketDebug.state.chemOpened=true')  # הפתיחה האוטומטית נבדקת למעלה
+    ids = g.evaluate("import('./js/games/index.js').then(m=>m.GAMES.map(x=>x.id))"); seen = []; door_at = None
+    for i in range(len(ids)):
+        g.evaluate("document.querySelectorAll('.overlay').forEach(o=>o.remove());__shaketDebug.go('home')"); cur = g.evaluate("(()=>{const j=__shaketDebug.state.journey;return j.route[j.stage][j.rounds]})()")
+        g.evaluate("document.querySelector('.hud-play .primary').click()"); seen.append(gid2 := g.evaluate('__shaketDebug.ctx.id'))
+        g.evaluate("(()=>{window.__f=__shaketDebug.ctx.finish({title:'x',winner:0,entries:[]});window.__t=setInterval(()=>{const b=[...document.querySelectorAll('.overlay .btn')].pop();if(b)b.click();if(document.querySelector('.end3d')){clearInterval(window.__t)}},40)})()")
+        g.wait_for_selector('.end3d', timeout=15000)
+        if i == 0:  # עוד סיבוב של אותו משחק לא מקדם את המסע
+            r0 = sj('journey.rounds'); g.get_by_text('עוד סיבוב של').click(); g.evaluate("(()=>{__shaketDebug.ctx.finish({title:'x',winner:0,entries:[]});window.__t=setInterval(()=>{const b=[...document.querySelectorAll('.overlay .btn')].pop();if(b)b.click();if(document.querySelector('.end3d')){clearInterval(window.__t)}},40)})()"); g.wait_for_selector('.end3d', timeout=15000); check('סיבוב נוסף לא מקדם', sj('journey.rounds') == r0 == 1)
+        if door_at is None and sj('chem') >= 100: door_at = i + 1
+    check('המסע כולל את כל המשחקים, כל אחד פעם אחת', sorted(seen) == sorted(ids) and len(seen) == len(ids), seen); check('סוף המסע: הדלת', sj('journey.finished') is True)
+    check('הכימיה מתמלאת רק לקראת הסוף', door_at is not None and door_at >= len(ids) - 2, door_at)
+    g.evaluate("__shaketDebug.go('home')"); g.wait_for_timeout(500); audit(g, 'סוף המסע'); shot(g, 'finish')
+    g.locator('.hud-side').get_by_text('מהתחלה').tap(); g.wait_for_timeout(300); g.get_by_text('ביטול').tap(); g.wait_for_timeout(300); check('ביטול לא מאפס', sj('journey.finished') is True)
+    g.locator('.hud-side').get_by_text('מהתחלה').tap(); g.wait_for_timeout(300); g.get_by_text('כן, מהתחלה').tap(); g.wait_for_timeout(600)
+    check('התחלה מחדש: תחנה 1, כימיה 0, שמות נשמרו', sj('journey.stage') == 0 and sj('journey.rounds') == 0 and sj('chem') == 0 and sj('players[0].name') == BASE['players'][0]['name']); audit(g, 'מסע חדש'); shot(g, 'restart')
+    # דילוג על כל השלב מעביר לשלב הבא
+    for _ in range(5): g.locator('.hud-dice').tap(); g.wait_for_timeout(150)
+    check('דילוג על כל המשחקים בשלב ממשיך לשלב הבא', sj('journey.stage') == 1 and sj('journey.rounds') == 0)
+    # טאבו: אין מילה שחוזרת עד שכל המילים יצאו
+    r = g.evaluate("""async()=>{const [d,{default:C},{tabooPool},{state}]=await Promise.all([import('./js/core/deck.js'),import('./js/data/taboo.js'),import('./js/games/taboo.js'),import('./js/core/store.js')]);state.seen.taboo=[];state.decks={};const n=C.length;const out=[];for(const h of ['calm','comp','spicy']){const p=tabooPool(C,h);const k=h==='calm'?p.length:h==='comp'?C.filter(c=>c.h==='comp').length:C.filter(c=>c.h==='spicy').length;for(let i=0;i<k;i++)out.push(d.draw('taboo',p,'mix').w)}return {n,u:new Set(out).size,o:out.length,bad:C.filter(c=>c.f.length!==3||new Set(c.f).size!==3||c.f.some(f=>!f||f===c.w)).length,uw:new Set(C.map(c=>c.w)).size}}""")
+    check('טאבו: מעל 500 מילים, בלי חזרות', r['n'] >= 500 and r['u'] == r['o'] == r['n'] == r['uw'] and not r['bad'], r); check('בלי שגיאות (מסע שלם)', not g.errs, g.errs or ''); b.close()
 
     # בלי תמיכה בתלת־ממד: הכול חייב להמשיך לעבוד
     b, g = page(pw, BASE, args=['--no-sandbox', '--disable-gpu', '--disable-3d-apis', '--disable-background-networking']); g.wait_for_timeout(600)

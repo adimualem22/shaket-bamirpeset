@@ -19,7 +19,7 @@ export function defaults() {
     intensity: 1.5,
     heat: 'mix',
     mode: 'free',
-    journey: { stage: 0, rounds: 0, finished: false, lastGame: null },
+    journey: { stage: 0, rounds: 0, finished: false, route: null },
     stats: freshStats(),
     rounds: 0,
     nextSurprise: 3,

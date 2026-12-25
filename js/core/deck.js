@@ -17,7 +17,7 @@ function poolFor(items, heat) {
   return p.length ? p : all;
 }
 
-const SEEN_MAX = 400;
+const SEEN_MAX = 1500; // גדול מהחבילה הכי גדולה (טאבו, מעל 600 מילים)
 
 function textOf(it) {
   return String((it && (it.t || it.q || it.w || it.r)) || '');
@@ -34,25 +34,18 @@ function markSeen(key, it) {
 }
 
 // key: שם החבילה, items: [{h:'calm'|'comp'|'spicy'|'any', ...}]
-// gen: מחולל אופציונלי (heat) => פריט חדש. כשכל החבילה כבר יצאה (גם בערבים קודמים)
-// במקום לחזור על אותם פריטים מייצרים פריט חדש שעוד לא נראה.
-export function draw(key, items, heat = 'mix', avoid = null, gen = null) {
+// פריט שכבר יצא (גם בערב קודם, גם ברמת חום אחרת) לא חוזר עד שכל החבילה נגמרה.
+export function draw(key, items, heat = 'mix', avoid = null) {
   const pool = poolFor(items, heat);
   const dk = `${key}:${heat}:${items.length}`;
-  let bag = Array.isArray(state.decks[dk]) ? state.decks[dk].filter((i) => pool.includes(i)) : [];
-  if (!bag.length && typeof gen === 'function' && state.fresh !== false) {
-    const seen = Array.isArray(state.seen[key]) ? state.seen[key] : [];
-    for (let n = 0; n < 40; n++) {
-      const cand = gen(heat);
-      if (cand && textOf(cand) && !seen.includes(textOf(cand))) {
-        markSeen(key, cand);
-        state.decks[dk] = [];
-        save();
-        return cand;
-      }
-    }
-  }
+  const seen = new Set(state.fresh !== false && Array.isArray(state.seen[key]) ? state.seen[key] : []);
+  const isNew = (i) => !seen.has(textOf(items[i])) || !textOf(items[i]);
+  let bag = Array.isArray(state.decks[dk]) ? state.decks[dk].filter((i) => pool.includes(i) && isNew(i)) : [];
+  if (!bag.length) bag = shuffle(pool.filter(isNew));
   if (!bag.length) {
+    // הכול יצא: מתחילים מחזור חדש רק לפריטים של החבילה הזאת
+    const again = new Set(pool.map((i) => textOf(items[i])));
+    state.seen[key] = (state.seen[key] || []).filter((t) => !again.has(t));
     bag = shuffle(pool);
     // לא לפתוח חבילה חדשה עם הפריט שיצא הרגע
     if (avoid != null && bag.length > 1 && items[bag[bag.length - 1]] === avoid) bag.unshift(bag.pop());
@@ -64,11 +57,11 @@ export function draw(key, items, heat = 'mix', avoid = null, gen = null) {
   return items[idx];
 }
 
-export function drawMany(key, items, heat, n, gen = null) {
+export function drawMany(key, items, heat, n) {
   const out = [];
   let guard = 0;
   while (out.length < n && guard++ < n * 6) {
-    const it = draw(key, items, heat, null, gen);
+    const it = draw(key, items, heat);
     if (!out.includes(it)) out.push(it);
   }
   return out;
