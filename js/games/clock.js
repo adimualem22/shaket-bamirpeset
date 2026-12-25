@@ -1,5 +1,5 @@
 // ⏱️ השעון העיוור — Multi-Touch לפי touch.identifier, מסך חצוי
-import { h, clear, btn, buzz, HAPTIC } from '../core/ui.js';
+import { h, clear, btn, buzz, HAPTIC, put } from '../core/ui.js';
 import { name, g } from '../core/gender.js';
 
 const SHOW_SEC = 2;
@@ -36,7 +36,7 @@ export default {
       ctx.setFull(false);
       clear(root);
       const touchOk = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 1;
-      root.append(
+      put(root, 
         h('div', { class: 'card stack' },
           h('h2', null, '⏱️ איך משחקים'),
           h('p', null, 'מניחים את הטלפון על השולחן ביניכם. כל אחד מחזיק אגודל על העיגול בצד שלו.'),

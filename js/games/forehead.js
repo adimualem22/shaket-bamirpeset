@@ -1,5 +1,5 @@
 // 📱 על המצח — טלפון לרוחב, טקסט ענק, כפתורי צד, הטיית מכשיר אופציונלית
-import { h, clear, btn, buzz, HAPTIC, makeTimer, toast, switchEl } from '../core/ui.js';
+import { h, clear, btn, buzz, HAPTIC, makeTimer, toast, switchEl, put } from '../core/ui.js';
 import { name, g } from '../core/gender.js';
 import { state, save } from '../core/store.js';
 import { CATEGORIES } from '../data/forehead.js';
@@ -29,7 +29,7 @@ export function editPersonalList(container, onDone) {
       if (again) again.focus();
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
-    container.append(
+    put(container, 
       h('h2', null, '📝 הרשימה האישית'),
       h('p', { class: 'muted small' }, 'שמות של בני משפחה, חברים, אקסים (באחריותכם 😅). נשמר בטלפון.'),
       h('div', { class: 'row' }, input, h('button', { class: 'btn primary', type: 'button', style: { flex: '0 0 auto' }, onclick: add }, 'הוספה')),

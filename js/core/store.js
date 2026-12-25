@@ -83,6 +83,14 @@ function load() {
     merged.favs = Array.isArray(saved.favs) ? saved.favs.filter((x) => typeof x === 'string').slice(0, 60) : [];
     merged.played = saved.played && typeof saved.played === 'object' && !Array.isArray(saved.played) ? saved.played : {};
     if (typeof merged.homeCat !== 'string') merged.homeCat = 'all';
+    // שדרוג: אין עדיין היסטוריית משחקים, אז ממלאים מהניצחונות ומהערב הנוכחי
+    if (!Object.keys(merged.played).length) {
+      Object.entries(merged.rivalry.gameWins).forEach(([id, w]) => {
+        const n = Array.isArray(w) ? (Number(w[0]) || 0) + (Number(w[1]) || 0) : 0;
+        if (n > 0) merged.played[id] = n;
+      });
+      merged.log.forEach((e) => { if (e && typeof e.g === 'string' && !merged.played[e.g]) merged.played[e.g] = 1; });
+    }
     return merged;
   } catch {
     return base;

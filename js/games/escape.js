@@ -55,6 +55,8 @@ export default {
   desc: 'חדר בריחה בסיפור: 15 פרקים של חידות, קודים ומשימות זוגיות. נשמר בין ערבים',
   start(ctx) {
     const root = ctx.root;
+    // append שמדלג על null (Element.append היה כותב "null" כטקסט)
+    const add = (...kids) => root.append(...kids.filter((k) => k != null && k !== false));
     const esc = escapeState();
     let act = actOf(esc.ch);
     const actWrong = [0, 0];
@@ -69,7 +71,7 @@ export default {
     function intro() {
       clear(root);
       if (esc.done) {
-        root.append(h('div', { class: 'card glow stack center' },
+        add(h('div', { class: 'card glow stack center' },
           h('div', { class: 'bigword' }, '🚪✨'),
           h('h2', null, 'כבר ברחתם מהמרפסת!'),
           h('p', { class: 'muted' }, 'כל 15 הפרקים נפתחו. אפשר להתחיל את הסיפור מההתחלה.')),
@@ -77,7 +79,7 @@ export default {
         return;
       }
       const cont = esc.ch > 0;
-      root.append(h('div', { class: 'card glow stack center' },
+      add(h('div', { class: 'card glow stack center' },
         h('div', { class: 'bigword' }, '🗝️'),
         h('h2', null, 'ננעלנו במרפסת'),
         h('p', null, 'הדלת נטרקה והמפתח בפנים. 15 מנעולים בשלוש מערכות מפרידים ביניכם לבין הבית: קודים, חידות, שאלות זוגיות ומשימות שמתחממות לאט.'),
@@ -103,7 +105,7 @@ export default {
       const a = ACTS[act];
       clear(root);
       buzz(HAPTIC.start);
-      root.append(h('div', { class: 'card stack center esc-act' },
+      add(h('div', { class: 'card stack center esc-act' },
         h('div', { class: 'small muted' }, `מערכה ${act + 1} מתוך ${ACTS.length}`),
         h('div', { class: 'bigword' }, a.emoji),
         h('h2', null, a.name),
@@ -117,7 +119,7 @@ export default {
       const P = makeP(solver);
       const pending = [];
       clear(root);
-      root.append(
+      add(
         progress(i),
         h('div', { class: 'esc-title' }, `${i + 1}. ${c.title}`),
         h('div', { class: 'story-box esc-story' }, c.text(P)));
@@ -142,11 +144,11 @@ export default {
             btn('▶ ממשיכים', () => next(), 'primary block'));
         }, 'block esc-fork-opt'));
       });
-      root.append(box);
+      add(box);
     }
 
     function lockIntro(i, c, P, solver, pending) {
-      root.append(btn('🔒 למנעול', () => lock(i, c, P, solver, pending), 'primary huge block'));
+      add(btn('🔒 למנעול', () => lock(i, c, P, solver, pending), 'primary huge block'));
     }
 
     function lockHead(i, c, P, solver) {
@@ -155,7 +157,7 @@ export default {
       const whoLine = L.type === 'task' && L.who === 'both'
         ? 'משימה לשניכם'
         : h('span', null, 'פותר עכשיו: ', h('b', { class: `who${solver}` }, P.s));
-      root.append(progress(i),
+      add(progress(i),
         h('div', { class: 'esc-title' }, `🔒 ${c.title}`),
         h('div', { class: 'small center muted' }, whoLine),
         h('div', { class: 'card esc-q' }, L.q ? L.q(P) : L.t(P)));
@@ -210,7 +212,7 @@ export default {
         };
         ['1', '2', '3', '4', '5', '6', '7', '8', '9'].forEach((d) => pad.append(btn(d, () => press(d), 'esc-key')));
         pad.append(btn('⌫', () => { typed = typed.slice(0, -1); draw(); }, 'esc-key ghost'), btn('0', () => press('0'), 'esc-key'), h('span'));
-        root.append(boxes, pad, hintBox, hintBtn);
+        add(boxes, pad, hintBox, hintBtn);
         return;
       }
 
@@ -233,13 +235,13 @@ export default {
           }, 'block esc-opt');
           opts.append(b);
         });
-        root.append(opts, hintBox, hintBtn);
+        add(opts, hintBox, hintBtn);
         return;
       }
 
       if (L.type === 'ask') {
         const other = 1 - solver;
-        root.append(
+        add(
           h('p', { class: 'center muted' }, `${P.s} ${P.S('עונה', 'עונה')} בקול. רק ${P.o} ${P.O('יודע', 'יודעת')} אם זה נכון.`),
           h('div', { class: 'center' }, h('b', { class: `who${other}` }, L.judge(P))),
           h('div', { class: 'row' },
@@ -255,7 +257,7 @@ export default {
       // task
       const failEntries = () => drinkEntries(L.failDrink, solver, 'ויתרתם על משימה');
       const decide = () => {
-        root.append(h('div', { class: 'row esc-decide' },
+        add(h('div', { class: 'row esc-decide' },
           btn(L.ok(P), () => { buzz(HAPTIC.ok); solved(); }, 'primary huge'),
           btn(L.fail(P), () => {
             buzz(HAPTIC.bad);
@@ -269,11 +271,11 @@ export default {
         const startBtn = btn(`▶ מתחילים (${L.sec} שניות)`, () => {
           startBtn.remove();
           skipBtn.remove();
-          const t = makeTimer(ctx, L.sec, { onEnd: () => { root.append(h('div', { class: 'center pen-note' }, 'הזמן נגמר ⏱️')); decide(); } });
-          root.append(t.el);
+          const t = makeTimer(ctx, L.sec, { onEnd: () => { add(h('div', { class: 'center pen-note' }, 'הזמן נגמר ⏱️')); decide(); } });
+          add(t.el);
           t.start();
         }, 'primary huge block');
-        root.append(startBtn, skipBtn);
+        add(startBtn, skipBtn);
       } else {
         decide();
       }
@@ -281,13 +283,13 @@ export default {
 
     function win(i, c, P, solver, pending) {
       clear(root);
-      root.append(progress(i),
+      add(progress(i),
         h('div', { class: 'card glow stack center esc-win' },
           h('div', { class: 'bigword' }, '🔓'),
           h('p', null, c.win(P))));
       let going = false;
       const last = i + 1 >= ACTS[act].to;
-      root.append(btn(last ? '🏁 לסוף המערכה' : '▶ לפרק הבא', async () => {
+      add(btn(last ? '🏁 לסוף המערכה' : '▶ לפרק הבא', async () => {
         if (going) return;
         going = true;
         if (pending.length) await ctx.drink({ title: `פרק ${i + 1}: ${c.title}`, winner: null, entries: pending });
@@ -311,7 +313,7 @@ export default {
       }
       if (final) [0, 1].forEach((p) => entries.push({ p, vouchers: 1, reason: 'ברחתם מהמרפסת 🗝️' }));
       clear(root);
-      root.append(h('div', { class: 'card glow stack center' },
+      add(h('div', { class: 'card glow stack center' },
         h('div', { class: 'bigword' }, final ? '🚪✨' : ACTS[act].emoji),
         h('h2', null, final ? 'הדלת נפתחה!' : `סוף מערכה ${act + 1}: ${ACTS[act].name}`),
         h('p', null, final

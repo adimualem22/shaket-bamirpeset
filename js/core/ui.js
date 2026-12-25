@@ -24,6 +24,12 @@ export function h(tag, attrs, ...kids) {
   return el;
 }
 
+// append שמדלג על null/false (Element.append היה כותב "null" כטקסט על המסך)
+export function put(el, ...kids) {
+  el.append(...kids.filter((k) => k != null && k !== false));
+  return el;
+}
+
 export function clear(el) {
   while (el.firstChild) el.removeChild(el.firstChild);
   return el;

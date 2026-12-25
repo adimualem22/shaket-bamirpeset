@@ -1,5 +1,5 @@
 // 🖐️ טוויסטר אצבעות — כל אחד מחזיק 2-3 עיגולים שזזים ומצליבים ידיים, 25 שניות
-import { h, clear, btn, buzz, HAPTIC } from '../core/ui.js';
+import { h, clear, btn, buzz, HAPTIC, put } from '../core/ui.js';
 import { name, g } from '../core/gender.js';
 
 const RUN_SEC = 25;
@@ -62,7 +62,7 @@ export default {
         c.addEventListener('click', () => { mem.fingers = n; ctx.saveMem(); buzz(HAPTIC.tap); setup(); });
         chips.append(c);
       });
-      root.append(
+      put(root, 
         h('div', { class: 'card stack' },
           h('h2', null, '🖐️ איך משחקים'),
           h('p', null, 'הטלפון על השולחן. כל אחד שם אצבע על כל עיגול בצבע שלו: ', h('b', { class: 'who0' }, name(0)), ' בכחול, ', h('b', { class: 'who1' }, name(1)), ' בורוד.'),

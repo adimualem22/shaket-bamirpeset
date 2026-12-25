@@ -1,6 +1,6 @@
 // תוכן משלכם: מילים לטאבו, משימות לבקבוק ושאלות ל"כמה את/ה מכיר/ה אותי". נשמר בטלפון.
 import { state, save } from './store.js';
-import { h, clear, btn, toast } from './ui.js';
+import { h, clear, btn, toast, put } from './ui.js';
 
 export function customOf(kind) {
   if (!state.custom || typeof state.custom !== 'object') state.custom = { taboo: [], bottle: [], knowme: [] };
@@ -87,7 +87,7 @@ export function editCustomContent(container, onDone) {
     fields[fields.length - 1].addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
     const list = customOf(kind);
     const label = (it) => (kind === 'taboo' ? `${it.w} (בלי: ${it.f.join(', ')})` : kind === 'bottle' ? it : `${it.q} · ${it.o.join(' / ')}`);
-    container.append(
+    put(container, 
       h('h2', null, '✍️ התוכן שלנו'),
       h('p', { class: 'muted small' }, 'מה שתכתבו כאן יופיע במשחקים לצד התוכן הקבוע, בכל רמת חום. נשמר רק בטלפון.'),
       tabs,

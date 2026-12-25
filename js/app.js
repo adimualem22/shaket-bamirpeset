@@ -1,7 +1,7 @@
 // שקט במרפסת — אפליקציה ראשית
 import { state, save, onChange, resetEvening, resetAll, gameMem } from './core/store.js';
 import { name, g, fill } from './core/gender.js';
-import { h, clear, btn, buzz, HAPTIC, overlay, sheet, confirmBox, toast, seg, switchEl } from './core/ui.js';
+import { h, clear, btn, buzz, HAPTIC, overlay, sheet, confirmBox, toast, seg, switchEl, put } from './core/ui.js';
 import { draw as deckDraw, drawMany as deckDrawMany, pick } from './core/deck.js';
 import { settle, openWheel, INTENSITY, showPenalty } from './core/engine.js';
 import { STAGES } from './data/journey.js';
@@ -231,7 +231,7 @@ function gameCard(gm, onPick) {
     h('div', { class: 'em' }, gm.emoji),
     h('div', { class: 'tt' }, gm.title),
     h('div', { class: 'ds' }, gm.desc),
-    played ? null : h('span', { class: 'gnew' }, 'חדש'),
+    played || Object.keys(state.played || {}).length < 3 ? null : h('span', { class: 'gnew' }, 'חדש'),
     star);
   card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(gm.id); } });
   return card;
@@ -546,7 +546,7 @@ function endScreen(gm, result, adv) {
   if (!root) return;
   clear(root);
   const journey = state.mode === 'journey' && !state.journey.finished;
-  root.append(
+  put(root, 
     h('div', { class: 'card glow stack center' },
       h('div', { style: { fontSize: '48px' } }, gm.emoji),
       h('h2', null, 'הסיבוב נגמר'),
@@ -606,7 +606,7 @@ function openSummary() {
     body.append(btn('סגירה', () => o0.close(), 'ghost block'));
     return;
   }
-  body.append(
+  put(body, 
     h('div', { class: 'surprise-em' }, '🌙'),
     h('div', { class: 'pen-title' }, 'סיכום הלילה'),
     h('p', { class: 'center muted' }, `${s.duration ? `${fmtDuration(s.duration)} · ` : ''}${s.games} משחקים`),

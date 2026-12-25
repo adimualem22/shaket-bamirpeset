@@ -1,5 +1,5 @@
 // 🙋 הצבעה עיוורת "מי יותר..." — מסך חצוי, מצביעים בסתר וחושפים יחד
-import { h, clear, btn, buzz, HAPTIC, makeTimer } from '../core/ui.js';
+import { h, clear, btn, buzz, HAPTIC, makeTimer, put } from '../core/ui.js';
 import { name, g } from '../core/gender.js';
 import QUESTIONS from '../data/vote.js';
 
@@ -84,7 +84,7 @@ export default {
       }
       const timer = makeTimer(ctx, WHISPER_SEC, { onEnd: () => go.classList.add('primary') });
       const go = btn('לתוצאה 🥃', () => { timer.stop(); ctx.finish({ title: `${q} — לא הסכמתם`, winner: null, entries: res.entries }); }, 'huge block');
-      root.append(
+      put(root, 
         h('div', { class: 'bigword' }, '⚡ לא הסכמתם'),
         h('div', { class: 'whisper' }, 'קרבו ראש לראש. כל אחד לוחש לשני באוזן למה הוא צודק — 20 שניות 🤫'),
         timer.el,
