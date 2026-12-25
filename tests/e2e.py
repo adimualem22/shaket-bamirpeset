@@ -98,7 +98,6 @@ with sync_playwright() as pw:
     check('בלי שגיאות (מסע)', not g.errs, g.errs or ''); b.close()
 
     # כפתור חזור של הטלפון וכפתור דלג
-    b, g = page(pw, BASE); g.evaluate("__shaketDebug.startGame('vote')"); g.wait_for_timeout(300); audit(g, 'משחק במסך מלא'); shot(g, 'full'); g.locator('.fab-skip').tap(); g.wait_for_timeout(300); check('דלג ממסך מלא', g.evaluate('__shaketDebug.ctx.id') != 'vote' and g.locator('.fab-skip').count() == 0); b.close()
     b, g = page(pw, BASE); view = lambda: g.evaluate('__shaketDebug.view'); gid = lambda: g.evaluate('__shaketDebug.ctx && __shaketDebug.ctx.id')
     back = lambda: (g.evaluate('history.back()'), g.wait_for_timeout(450))
     start = lambda: (g.locator('.hud-play .primary').tap(), g.wait_for_timeout(300))
@@ -118,9 +117,26 @@ with sync_playwright() as pw:
     back(); check('חזור יוצא מהחדר הביתה', g.locator('.bed-screen').count() == 0 and view() == 'home')
     back(); check('חזור במסך הבית: אזהרה, לא יציאה', 'לצאת מהאפליקציה' in g.locator('.toast').inner_text() and view() == 'home'); g.wait_for_timeout(300); check('הלחיצה הבאה תצא', not g.evaluate('history.state && history.state.g'))
     g.evaluate("__shaketDebug.state.mode='free';__shaketDebug.go('home')"); s2 = []
-    g.evaluate("__shaketDebug.startGame('vote')")
+    g.evaluate("__shaketDebug.startGame('trivia')")
     for _ in range(6): s2.append(gid()); g.evaluate("[...document.querySelectorAll('.skipbtn')].find(b=>b.offsetWidth).click()"); g.wait_for_timeout(120)
     check('דלג במשחק חופשי בלי חזרות', len(set(s2)) == 6, s2); check('בלי שגיאות (חזור ודלג)', not g.errs, g.errs or ''); b.close()
+
+    # שדרוג מגרסה ישנה: משחק שנמחק שמור כמשחק הבא וכמועדף
+    b, g = page(pw, {**BASE, 'favs': ['vote', 'clock'], 'journey': {'stage': 0, 'rounds': 1, 'finished': False, 'lastGame': 'story', 'next': {'pos': 1, 'id': 'vote'}}})
+    g.wait_for_timeout(400); audit(g, 'מפה אחרי מחיקת משחקים'); g.locator('.hud-play .primary').tap(); g.wait_for_timeout(300); check('משחק שנמחק מוחלף', g.evaluate('__shaketDebug.view') == 'game'); check('בלי שגיאות (שדרוג)', not g.errs, g.errs or '')
+    # כל שלב במסע מפנה רק למשחקים קיימים
+    bad = g.evaluate("Promise.all([import('./js/games/index.js'),import('./js/data/journey.js')]).then(([a,b])=>b.STAGES.flatMap(s=>s.games).filter(x=>!a.byId[x]))"); check('המסע מפנה רק למשחקים קיימים', not bad, bad or '')
+    # בקבוק: משחק שלם, ובלי תגיות שלא מולאו
+    g.evaluate("__shaketDebug.go('home');__shaketDebug.startGame('bottle')"); g.get_by_text('מתחילים 🍾').tap(); raw = []
+    for i in range(6):
+        g.wait_for_selector('.split-center'); g.locator('.split-center').dispatch_event('pointerdown'); g.get_by_text('💬 אמת' if i % 2 else '🎯 משימה').tap(timeout=9000); g.wait_for_timeout(150); t = g.locator('.vq').inner_text(); raw.append(t)
+        if i == 0: audit(g, 'משימת בקבוק'); shot(g, 'bottle'); g.get_by_text('להחליף').tap(); g.wait_for_timeout(150); check('החלפת משימה', g.locator('.vq').inner_text() != t)
+        if i == 1: g.get_by_text('🐔').tap(); g.wait_for_timeout(400); g.get_by_text('שתינו! המשך').tap()
+        else: g.locator('.groot .primary.huge').tap()
+        g.wait_for_timeout(350)
+    check('בקבוק: טקסטים מלאים ולא חוזרים', len(set(raw)) == 6 and not any(c in ''.join(raw) for c in '[]|{}'), raw); g.get_by_text('לתוצאה').tap(); g.wait_for_timeout(400); check('בקבוק הסתיים', g.locator('.overlay').count() == 1)
+    g.evaluate("document.querySelectorAll('.overlay').forEach(o=>o.remove());__shaketDebug.ctx.busy=false"); b.close()
+    b, g = page(pw, BASE); g.evaluate("__shaketDebug.startGame('drawing')"); g.get_by_text('🎨 מתחילים').tap(); g.wait_for_timeout(300); g.locator('.pass .btn.primary').tap(); g.wait_for_timeout(300); check('ציור: שתי מילים לבחירה', g.locator('.groot .primary.huge').count() == 2); shot(g, 'draw'); g.locator('.groot .primary.huge').first.tap(); g.wait_for_timeout(300); check('ציור מתחיל', g.locator('canvas:not(.c3d)').count() == 1); check('בלי שגיאות (ציור)', not g.errs, g.errs or ''); b.close()
 
     # בלי תמיכה בתלת־ממד: הכול חייב להמשיך לעבוד
     b, g = page(pw, BASE, args=['--no-sandbox', '--disable-gpu', '--disable-3d-apis', '--disable-background-networking']); g.wait_for_timeout(600)

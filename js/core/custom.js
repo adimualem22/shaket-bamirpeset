@@ -62,7 +62,7 @@ export function editCustomContent(container, onDone) {
     if (kind === 'taboo') {
       fields = [input('המילה שצריך להסביר', 30), input('מילה אסורה 1', 20), input('מילה אסורה 2', 20), input('מילה אסורה 3', 20)];
     } else if (kind === 'bottle') {
-      fields = [input('משימה, למשל: נשיקה על הצוואר', 120)];
+      fields = [input('משימה, למשל: לחקות אותי מתעורר בבוקר', 120)];
     } else {
       fields = [input('השאלה', 100), input('תשובה 1', 40), input('תשובה 2', 40), input('תשובה 3 (לא חובה)', 40), input('תשובה 4 (לא חובה)', 40)];
     }

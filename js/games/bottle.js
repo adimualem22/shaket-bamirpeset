@@ -1,12 +1,13 @@
-// 🍾 סובב את הבקבוק — הטלפון על השולחן ביניכם. מסובבים, והבקבוק בוחר מי מקבל משימה. אפשר לוותר ולשתות.
-import { h, clear, btn, buzz, HAPTIC } from '../core/ui.js';
+// 🍾 סובב את הבקבוק: מי שנבחר בוחר אמת או משימה, השני מקריא ושופט. ויתור או כישלון = שותים מיד.
+import { h, clear, btn, buzz, HAPTIC, makeTimer } from '../core/ui.js';
 import { name, g } from '../core/gender.js';
 import { state } from '../core/store.js';
 import { tone } from '../core/sfx.js';
 import TASKS from '../data/bottle.js';
 import { withCustom } from '../core/custom.js';
+import { voucherFill } from '../core/bedroom.js';
 
-export const SPINS = 6;
+export const SPINS = 6; // שלושה סיבובים לכל אחד, בסדר אקראי
 export const REFUSE_SIPS = 2;
 
 // לאן הבקבוק מצביע: חצי תחתון = שחקן 0, חצי עליון = שחקן 1. זווית במעלות, 0 = למעלה.
@@ -15,23 +16,23 @@ export function pointsTo(deg) {
   return a > 90 && a < 270 ? 0 : 1;
 }
 
-// בוחר זווית סופית; לא נותן לאותו שחקן יותר מ-2 פעמים ברצף
+// בוחר זווית סופית. כל אחד מקבל בדיוק חצי מהסיבובים, ורק הסדר אקראי
 export function chooseTarget(history) {
-  const n = history.length;
-  let p = Math.random() < 0.5 ? 0 : 1;
-  if (n >= 2 && history[n - 1] === history[n - 2]) p = 1 - history[n - 1];
+  const left = [0, 1].map((p) => SPINS / 2 - history.filter((x) => x === p).length);
+  const p = Math.random() * (left[0] + left[1]) < left[0] ? 0 : 1;
   const base = p === 0 ? 180 : 0;
   return { p, deg: base + (Math.random() * 140 - 70) };
 }
 
-export function bottleResult(refused, done) {
-  const entries = [];
-  [0, 1].forEach((p) => {
-    if (refused[p]) entries.push({ p, sips: refused[p] * REFUSE_SIPS, reason: `ויתרת על ${refused[p]} משימות`, raw: false, alt: true });
-  });
-  let winner = null;
-  if (done[0] !== done[1]) winner = done[0] > done[1] ? 0 : 1;
-  if (winner != null && refused[1 - winner] >= 3) entries.push({ p: 1 - winner, shots: 1, reason: "3 ויתורים — צ'ייסר 🐔" });
+export function bottleResult(refused) {
+  if (refused[0] === refused[1]) {
+    return { winner: null, entries: refused[0] ? [] : [0, 1].map((p) => ({ p, sips: 2, reason: 'אף אחד לא ויתר. לחיים!' })) };
+  }
+  const winner = refused[0] < refused[1] ? 0 : 1;
+  const loser = 1 - winner;
+  const entries = refused[loser] >= SPINS / 2
+    ? [{ p: loser, shots: 1, reason: `ויתרת על הכול: צ'ייסר 🐔` }]
+    : [{ p: loser, sips: 3, alt: true, reason: 'ויתרת יותר' }];
   return { winner, entries };
 }
 
@@ -39,13 +40,14 @@ export default {
   id: 'bottle',
   emoji: '🍾',
   title: 'סובב את הבקבוק',
-  desc: 'מסובבים את הבקבוק על המסך. מי שהוא מצביע עליו עושה משימה או שותה',
+  desc: 'הבקבוק בוחר מי, והוא בוחר: אמת או משימה. מוותרים? שותים',
   full: true,
   start(ctx) {
     const root = ctx.root;
     const history = [];
     const refused = [0, 0];
     const done = [0, 0];
+    const swapped = [false, false]; // החלפה אחת לכל אחד
     let spin = 0;
     let rot = 0;
 
@@ -54,8 +56,9 @@ export default {
       root.append(h('div', { class: 'card stack center' },
         h('div', { class: 'bigword' }, '🍾'),
         h('p', null, 'מניחים את הטלפון על השולחן ביניכם: אחד מכל צד. החצי הקרוב אליך הוא שלך.'),
-        h('p', null, `מסובבים ${SPINS} פעמים. מי שהבקבוק מצביע עליו מקבל משימה. אפשר לוותר, ואז שותים ${REFUSE_SIPS} שלוקים.`),
-        h('p', { class: 'small muted' }, "מי שעשה יותר משימות מנצח, ו-3 ויתורים זה צ'ייסר."),
+        h('p', null, `${SPINS} סיבובים, ${SPINS / 2} לכל אחד. מי שהבקבוק מצביע עליו בוחר אמת או משימה, והשני מקריא ושופט.`),
+        h('p', null, `לא רוצים או לא הצלחתם? שותים ${REFUSE_SIPS} שלוקים.`),
+        h('p', { class: 'small muted' }, 'לכל אחד יש החלפה אחת. בסוף, מי שוויתר יותר שותה עוד.'),
         btn('מתחילים 🍾', table, 'primary huge block')));
     }
 
@@ -95,18 +98,42 @@ export default {
       ctx.on(center, 'pointerdown', (e) => { e.preventDefault(); go(); });
     }
 
+    // הנבחר בוחר סוג
     function task(p) {
       ctx.setFull(false);
       buzz(HAPTIC.ok);
-      const tk = ctx.draw('bottle', withCustom('bottle', TASKS));
       clear(root);
       root.append(h('div', { class: 'card stack center' },
         h('div', { class: 'small muted' }, `סיבוב ${spin + 1} מתוך ${SPINS}`),
         h('div', { style: { fontSize: '44px' } }, '🍾👉'),
-        h('h2', null, h('span', { class: `who${p}` }, name(p)), `, הבקבוק ${g(p, 'בחר בך', 'בחר בך')}!`),
-        h('div', { class: 'vq' }, tk.t)),
-        btn(`✅ ${g(p, 'עשיתי', 'עשיתי')}`, () => { done[p] += 1; next(); }, 'primary huge block'),
-        btn(`🐔 ${g(p, 'מוותר', 'מוותרת')} ושותה ${REFUSE_SIPS}`, () => { refused[p] += 1; next(); }, 'ghost block'));
+        h('h2', null, 'הבקבוק בחר: ', h('span', { class: `who${p}` }, name(p))),
+        h('p', { class: 'muted' }, g(p, 'אז מה אתה לוקח?', 'אז מה את לוקחת?'))),
+        btn('💬 אמת', () => show(p, 't'), 'primary huge block'),
+        btn('🎯 משימה', () => show(p, 'd'), 'gold huge block'));
+    }
+
+    // השני מקריא ושופט
+    function show(p, kind) {
+      const q = 1 - p;
+      // משימות שכתבתם בעצמכם נכנסות לחפיסת המשימות
+      const pool = withCustom('bottle', TASKS).filter((x) => (x.k || 'd') === kind);
+      const tk = ctx.draw(`bottle-${kind}`, pool);
+      clear(root);
+      let used = false;
+      const once = (fn) => () => { if (used) return; used = true; if (timer) timer.stop(); fn(); };
+      const timer = tk.sec ? makeTimer(ctx, tk.sec, { onEnd: () => buzz(HAPTIC.bad) }) : null;
+      const startT = timer ? btn(`⏱️ מתחילים ${tk.sec} שניות`, () => { startT.replaceWith(timer.el); timer.start(); }, 'gold block') : null;
+      root.append(h('div', { class: 'card stack center' },
+        h('div', { class: 'small muted' }, kind === 't' ? '💬 אמת' : '🎯 משימה', ` · ${name(q)} ${g(q, 'מקריא', 'מקריאה')} בשקט ל־`, h('b', { class: `who${p}` }, name(p))),
+        h('div', { class: 'vq' }, voucherFill(tk.t, p)),
+        startT),
+        btn(kind === 't' ? `✅ ${g(p, 'ענה', 'ענתה')} בכנות` : `✅ ${g(p, 'הצליח', 'הצליחה')}`, once(() => { done[p] += 1; next(); }), 'primary huge block'),
+        btn(kind === 't' ? `🐔 ${g(p, 'התחמק ושותה', 'התחמקה ושותה')} ${REFUSE_SIPS}` : `🐔 ${g(p, 'נכשל או ויתר, ושותה', 'נכשלה או ויתרה, ושותה')} ${REFUSE_SIPS}`, once(async () => {
+          refused[p] += 1;
+          await ctx.drink({ title: '🍾 הבקבוק גובה מחיר', winner: null, entries: [{ p, sips: REFUSE_SIPS, alt: true, reason: kind === 't' ? 'לא ענית' : 'לא ביצעת' }] });
+          next();
+        }), 'ghost block'),
+        swapped[p] ? null : btn('🔄 להחליף (פעם אחת)', once(() => { swapped[p] = true; show(p, kind); }), 'ghost sm'));
     }
 
     function next() {
@@ -117,7 +144,7 @@ export default {
 
     function end() {
       ctx.setFull(false);
-      const res = bottleResult(refused, done);
+      const res = bottleResult(refused);
       clear(root);
       root.append(h('div', { class: 'card stack center' },
         h('div', { class: 'bigword' }, res.winner == null ? '🍾 תיקו' : `🍾 ${name(res.winner)}`),

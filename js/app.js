@@ -12,7 +12,6 @@ import { editPersonalList } from './games/forehead.js';
 import { nightSummary, fmtDuration, rivalryTable, balancePick } from './core/summary.js';
 import { editCustomContent, customCount } from './core/custom.js';
 import { openBedroom, bedroomBack, voucherPool, voucherFill, agreementDone } from './core/bedroom.js';
-import { genFor } from './data/fresh.js';
 import { openAvatarEditor, drunkOf, drunkLabel } from './core/avatar.js';
 import { initBack, armExit } from './core/back.js';
 import { posOf, nodeCount, stageOfNode, ZONES } from './core/journey.js';
@@ -234,7 +233,7 @@ function renderSetup() {
     h('div', { class: 'hero' },
       setupHost,
       h('h1', null, 'שקט במרפסת'),
-      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 25 מיני-משחקים וחדר בריחה של 15 פרקים, מתחיל רגוע ונגמר בסף רתיחה.')),
+      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 18 מיני-משחקים וחדר בריחה של 15 פרקים, מתחיל רגוע ונגמר בסף רתיחה.')),
     h('div', { class: 'card stack' },
       h('label', { class: 'field' }, '🙋‍♂️ השם שלו', n0),
       h('label', { class: 'field' }, '🙋‍♀️ השם שלה', n1),
@@ -383,7 +382,7 @@ function renderFree() {
   });
   const cats = h('div', { class: 'cat-row' });
   CATS.forEach(([k, label]) => {
-    const count = k === 'fav' ? (state.favs || []).length : null;
+    const count = k === 'fav' ? (state.favs || []).filter((id) => byId[id]).length : null;
     cats.append(h('button', { type: 'button', class: `cat ${state.homeCat === k ? 'on' : ''}`, onclick: () => { state.homeCat = k; save(); buzz(HAPTIC.tap); renderHomeKeep(); } }, count != null ? `${label} (${count})` : label));
   });
   const list = filteredGames();
@@ -427,7 +426,7 @@ let pendingNote = null;
 function journeyNext(reroll = false) {
   const j = state.journey;
   const pos = posOf(STAGES, j);
-  if (!j.next || j.next.pos !== pos || reroll) {
+  if (!j.next || j.next.pos !== pos || !byId[j.next.id] || reroll) {
     // מה שדילגתם עליו לא חוזר באותו שלב, עד שכל המשחקים של השלב נגמרו
     if (j.skippedStage !== j.stage) { j.skipped = []; j.skippedStage = j.stage; }
     if (reroll && j.next && j.next.pos === pos) {
@@ -635,9 +634,9 @@ function makeCtx(gm, root) {
       cleanups.splice(0).forEach((fn) => { try { fn(); } catch (e) { console.warn(e); } });
     },
     debugCounts() { return { listeners: listeners.length, timers: timers.size, intervals: intervals.size, rafs: rafs.size }; },
-    draw: (key, items) => deckDraw(key, items, ctx.heat, null, genFor(key)),
+    draw: (key, items) => deckDraw(key, items, ctx.heat),
     drawHeat: (key, items, heat) => deckDraw(key, items, heat),
-    drawMany: (key, items, n) => deckDrawMany(key, items, ctx.heat, n, genFor(key)),
+    drawMany: (key, items, n) => deckDrawMany(key, items, ctx.heat, n),
     starter() {
       mem.starter = mem.starter == null ? (Math.random() < 0.5 ? 0 : 1) : 1 - mem.starter;
       save();
@@ -985,7 +984,7 @@ function renderSettings() {
       h('label', { class: 'field' }, '🙋‍♀️ השם שלה', n1),
       h('div', { class: 'field' }, h('b', null, '🔥 עוצמת שתייה'), seg(INTENSITY, state.intensity, (v) => { state.intensity = v; save(); })),
       row('🔄 תוכן חדש בכל ערב (בלי חזרות)', switchEl(state.fresh !== false, (v) => { state.fresh = v; save(); toast(v ? 'התוכן לא יחזור על עצמו בין ערבים' : 'התוכן יתחיל מחדש בכל ערב'); })),
-      h('div', { class: 'small muted' }, `כבר יצאו ${Object.values(state.seen || {}).reduce((n, a) => n + (Array.isArray(a) ? a.length : 0), 0)} משימות ושאלות, והן לא יחזרו עד שהכול ייגמר. אחרי זה האפליקציה ממציאה חדשות.`),
+      h('div', { class: 'small muted' }, `כבר יצאו ${Object.values(state.seen || {}).reduce((n, a) => n + (Array.isArray(a) ? a.length : 0), 0)} משימות ושאלות, והן לא יחזרו עד שהכול ייגמר.`),
       row('📳 רטט', switchEl(state.vibrate, (v) => { state.vibrate = v; save(); if (v) buzz(HAPTIC.ok); })),
       h('div', { class: 'field' }, h('b', null, '🔔 צלילים'), seg([[false, '🔕 שקט'], [true, '🔔 עם צלילים']], state.sound, (v) => setSound(v))),
       h('div', { class: 'small muted' }, 'עם צלילים: צלצול בסוף טיימר, צליל לניצחון, לעונש ולצ׳ייסר. במשחק ההקלטה ההפוכה הצלילים תמיד כבויים כדי שלא ייכנסו להקלטה.')),

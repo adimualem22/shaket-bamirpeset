@@ -1,10 +1,10 @@
-// 🎨 ציור שנעלם — דיו נעלם (כל קו דוהה תוך 2 שניות) או ציור עיוור
+// 🎨 ציור שנעלם — דיו נעלם (כל קו דוהה תוך 3 שניות) או ציור עיוור
 import { h, clear, btn, buzz, HAPTIC, makeTimer, passPhone } from '../core/ui.js';
 import { name, g } from '../core/gender.js';
 import WORDS from '../data/drawing.js';
 
-const ROUND_SEC = 20;
-const FADE_MS = 2000;
+const ROUND_SEC = 30;
+const FADE_MS = 3000;
 
 export function drawingResult(drawer, guesser, guessedAt) {
   if (guessedAt == null) {
@@ -41,10 +41,10 @@ export default {
         h('div', { class: 'em' }, em), h('div', { class: 'tt' }, tt), h('div', { class: 'ds' }, ds));
       root.append(
         h('div', { class: 'grid' },
-          modeCard('fade', '👻', 'דיו נעלם', 'כל קו דוהה ונעלם תוך 2 שניות'),
+          modeCard('fade', '👻', 'דיו נעלם', 'כל קו דוהה ונעלם תוך 3 שניות'),
           modeCard('blind', '🙈', 'ציור עיוור', 'לא רואים כלום עד הסוף או עד "חשוף"')),
         h('div', { class: 'card small' },
-          h('p', null, `${name(drawer)} ${g(drawer, 'מצייר', 'מציירת')}, ${name(guesser)} ${g(guesser, 'מנחש', 'מנחשת')}. 20 שניות.`),
+          h('p', null, `${name(drawer)} ${g(drawer, 'מצייר', 'מציירת')}, ${name(guesser)} ${g(guesser, 'מנחש', 'מנחשת')}. ${ROUND_SEC} שניות.`),
           h('ul', { class: 'muted' },
             h('li', null, "לא ניחשתם בזמן → שניכם 3 שלוקים + הצייר/ת מוריד/ה צ'ייסר"),
             h('li', null, `ניחוש מתחת ל-10 שניות → ${name(guesser)} ${g(guesser, 'מחלק', 'מחלקת')} 4 שלוקים לצייר/ת`))),
@@ -53,12 +53,12 @@ export default {
     }
 
     function showWord() {
-      const w = ctx.draw('drawing', WORDS).w;
+      // שתי מילים לבחירה, כדי שאף פעם לא נתקעים עם משהו שלא יודעים לצייר
+      const two = ctx.drawMany('drawing', WORDS, 2).map((x) => x.w);
       clear(root);
       root.append(
-        h('p', { class: 'center muted' }, `רק ${name(drawer)} ${g(drawer, 'מסתכל', 'מסתכלת')}:`),
-        h('div', { class: 'card glow bigword' }, w),
-        btn(`${g(drawer, 'מוכן', 'מוכנה')} — מתחילים ⏱️`, () => draw(w), 'primary huge block'),
+        h('p', { class: 'center muted' }, `רק ${name(drawer)} ${g(drawer, 'מסתכל', 'מסתכלת')}. ${g(drawer, 'בחר', 'בחרי')} מה לצייר, והשעון מתחיל:`),
+        ...two.map((w) => btn(w, () => draw(w), 'primary huge block')),
       );
     }
 
