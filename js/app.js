@@ -13,6 +13,8 @@ import { nightSummary, fmtDuration, rivalryTable, balancePick } from './core/sum
 import { editCustomContent, customCount } from './core/custom.js';
 import { openBedroom, voucherPool, voucherFill, agreementDone } from './core/bedroom.js';
 import { genFor } from './data/fresh.js';
+import { avatarEl, openAvatarEditor, drunkOf, DRUNK_LABELS } from './core/avatar.js';
+import { renderMap, posOf } from './core/map.js';
 
 const HEATS = [
   ['calm', '😌 רגוע'],
@@ -34,8 +36,13 @@ let view = 'home';
 
 // ---------- חום / צבע ניאון ----------
 function effectiveHeat() {
-  if (state.mode === 'journey') return STAGES[state.journey.stage]?.heat || 'mix';
-  return state.heat || 'mix';
+  const base = state.mode === 'journey' ? (STAGES[state.journey.stage]?.heat || 'mix') : (state.heat || 'mix');
+  // ככל ששיכורים יותר התוכן מתחמם. רק מעלה, אף פעם לא מוריד.
+  const lvl = Math.max(drunkOf(0), drunkOf(1));
+  const order = ['calm', 'comp', 'spicy'];
+  const i = order.indexOf(base);
+  if (i < 0 || lvl < 2) return base;
+  return order[Math.min(order.length - 1, i + (lvl >= 3 ? 2 : 1))];
 }
 function applyHeat() {
   document.body.dataset.heat = effectiveHeat();
@@ -104,7 +111,7 @@ function renderNav() {
       h('span', { class: 'brand-word' }, 'שקט במרפסת')),
     h('div', { class: 'navbtns' },
       h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'סיכום הלילה', onclick: () => openSummary() }, '📊'),
-      h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'נכנסים פנימה', onclick: () => enterBedroom() }, '🚪'),
+      h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'הולכים למיטה', onclick: () => enterBedroom() }, '🛏️ למיטה'),
       h('button', { type: 'button', class: 'iconbtn', onclick: () => go('vault') }, `🎟️ כספת${total ? ` (${total})` : ''}`),
       h('button', { type: 'button', class: 'iconbtn', 'aria-label': state.sound ? 'להשתיק צלילים' : 'להפעיל צלילים', onclick: () => toggleSound() }, state.sound ? '🔔' : '🔕'),
       h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'הגדרות', onclick: () => go('settings') }, '⚙️')),
@@ -178,7 +185,7 @@ function renderSetup() {
       h('label', { class: 'field' }, '🙋‍♂️ השם שלו', n0),
       h('label', { class: 'field' }, '🙋‍♀️ השם שלה', n1),
       h('div', { class: 'field' }, h('b', null, '🔥 עוצמת שתייה'), seg(INTENSITY, state.intensity, (v) => { state.intensity = v; save(); })),
-      h('p', { class: 'small muted' }, '🥤 כוס וודקה-בלו / בלאדי ו-🥃 צ\'ייסרים על השולחן. 💧 כוס מים ליד כל אחד — הלילה ארוך.')),
+      h('p', { class: 'small muted' }, '🥤 כוס וודקה-בלו / בלאדי ו-🥃 צ\'ייסרים על השולחן.')),
     btn('יאללה למזוג 🥃', () => {
       state.players[0].name = n0.value.trim().slice(0, 16);
       state.players[1].name = n1.value.trim().slice(0, 16);
@@ -251,7 +258,7 @@ function renderHome() {
   [['free', '🎲 משחק חופשי'], ['journey', '🧭 מסע']].forEach(([m, label]) => {
     tabs.append(h('button', { type: 'button', class: state.mode === m ? 'on' : '', onclick: () => { state.mode = m; save(); buzz(HAPTIC.tap); go('home'); } }, label));
   });
-  main.append(tabs);
+  main.append(playersPanel(), tabs);
   if (state.mode === 'journey') renderJourney();
   else renderFree();
   main.append(h('div', { class: 'card stack bed-card', style: { marginTop: '16px' } },
@@ -346,43 +353,82 @@ function nextJourneyGame() {
 }
 let pendingNote = null;
 
+// המשחק הבא בצומת הנוכחי של המפה (נשמר, כדי שלא יתחלף בכל ציור)
+function journeyNext(reroll = false) {
+  const j = state.journey;
+  const pos = posOf(STAGES, j);
+  if (!j.next || j.next.pos !== pos || reroll) {
+    let id = nextJourneyGame();
+    if (reroll && j.next && j.next.pos === pos) {
+      for (let k = 0; k < 6 && id === j.next.id; k++) id = nextJourneyGame();
+    }
+    j.next = { pos, id };
+    save();
+  }
+  return byId[j.next.id];
+}
+
+function winsOf(p) {
+  return state.log.filter((e) => e.w === p).length;
+}
+
+// לוח הדמויות: עיצוב, ניקוד וכפתור "אני שיכור" (מסמן בלבד, לא משנה כמות שתייה)
+function playersPanel() {
+  const box = h('div', { class: 'players-panel' });
+  [0, 1].forEach((p) => {
+    const d = drunkOf(p);
+    box.append(h('div', { class: `pcard p${p}` },
+      h('button', { type: 'button', class: 'pav', 'aria-label': `עיצוב הדמות של ${name(p)}`, onclick: () => openAvatarEditor(p, () => go('home')) }, avatarEl(p, { size: 96 })),
+      h('div', { class: `pname who${p}` }, name(p)),
+      h('div', { class: 'small muted' }, `🏆 ${winsOf(p)} · 🥤 ${state.stats[p].sips}`),
+      h('button', { type: 'button', class: `drunk-btn d${d}`, onclick: () => {
+        state.players[p].drunk = (d + 1) % 4;
+        save();
+        buzz(HAPTIC.ok);
+        applyHeat();
+        go('home');
+      } }, d ? `🥴 ${DRUNK_LABELS[d]}` : '🥴 אני שיכור/ה'),
+      h('button', { type: 'button', class: 'linkbtn', onclick: () => openAvatarEditor(p, () => go('home')) }, '🎨 עיצוב')));
+  });
+  return box;
+}
+
 function renderJourney() {
   const j = state.journey;
-  if (j.finished) {
-    main.append(h('div', { class: 'card glow stack center' },
-      h('div', { style: { fontSize: '56px' } }, '🔥🎟️🔥'),
-      h('h2', null, 'סיימתם את המסע!'),
-      h('p', null, 'המרפסת סגורה להערב. השוברים שאספתם מחכים בכספת — לממש בחדר.'),
-      btn('🚪 נכנסים פנימה', () => enterBedroom(), 'primary huge block'),
-      btn('🎟️ לכספת', () => go('vault'), 'gold block'),
-      btn('🔁 מתחילים מסע חדש', () => { state.journey = { stage: 0, rounds: 0, finished: false, lastGame: null }; save(); go('home'); }, 'ghost block')));
+  const host = h('div', { class: 'stack' });
+  const chem = Math.max(0, Math.min(100, state.chem || 0));
+  main.append(h('div', { class: 'chem' },
+    h('div', { class: 'small' }, `💞 כימיה משותפת ${chem}%`),
+    h('div', { class: 'progress' }, h('i', { style: { width: `${chem}%`, background: 'linear-gradient(90deg,#ff4fd8,#ff2d55)' } })),
+    h('div', { class: 'small muted' }, chem >= 100 ? 'הדלת הקסומה נפתחה' : 'כל משחק ביחד ממלא. כשהמד מלא הדלת נפתחת מעצמה')),
+  host);
+  if (chem >= 100 && !state.chemOpened) {
+    state.chemOpened = true;
+    save();
+    setTimeout(() => { if (view === 'home') enterBedroom(); }, 1400);
   }
-  const st = STAGES[j.stage];
-  if (!j.finished) {
-    main.append(h('div', { class: 'card glow stack' },
-      h('div', { class: 'small muted' }, `שלב ${j.stage + 1} מתוך ${STAGES.length}`),
-      h('h2', null, `${st.emoji} ${st.name}`),
-      h('p', { class: 'muted' }, st.desc),
-      h('div', { class: 'progress' }, h('i', { style: { width: `${Math.min(100, (j.rounds / st.rounds) * 100)}%` } })),
-      h('div', { class: 'small muted' }, `${j.rounds} מתוך ${st.rounds} סיבובים`),
-      btn('▶ הסיבוב הבא', () => startGame(nextJourneyGame()), 'primary huge block')));
-    const grid = h('div', { class: 'grid', style: { marginTop: '12px' } });
-    st.games.forEach((id) => grid.append(gameCard(byId[id], (gid) => startGame(gid))));
-    main.append(h('div', { class: 'small muted', style: { margin: '12px 0 6px' } }, 'או לבחור משחק מהשלב:'), grid);
-  }
-  const list = h('div', { class: 'stack', style: { marginTop: '16px' } });
-  STAGES.forEach((s, i) => {
-    const cls = `stage ${i === j.stage && !j.finished ? 'cur' : ''} ${i < j.stage || j.finished ? 'done' : ''}`;
-    list.append(h('button', { type: 'button', class: cls, onclick: () => {
-      state.journey = { stage: i, rounds: 0, finished: false, lastGame: null };
+  const game = j.finished ? null : journeyNext();
+  renderMap(host, {
+    stages: STAGES,
+    journey: j,
+    game,
+    scrollEl: main,
+    lastWin: state.lastWin,
+    onPlay: () => startGame(journeyNext().id),
+    onReroll: () => { journeyNext(true); go('home'); },
+    onDoor: () => enterBedroom(),
+  });
+  const jump = h('div', { class: 'chips', style: { marginTop: '12px' } });
+  STAGES.forEach((st, i) => {
+    jump.append(h('button', { type: 'button', class: `chip ${i === j.stage && !j.finished ? 'on' : ''}`, onclick: () => {
+      state.journey = { stage: i, rounds: 0, finished: false, lastGame: null, shown: j.shown };
       save();
       buzz(HAPTIC.tap);
       go('home');
-    } },
-    h('div', { class: 'num' }, s.emoji),
-    h('div', null, h('div', { class: 'st' }, `${i + 1}. ${s.name}`), h('div', { class: 'small muted' }, s.desc))));
+    } }, `${st.emoji} ${st.name}`));
   });
-  main.append(h('div', { class: 'small muted', style: { marginTop: '16px' } }, 'כל השלבים פתוחים — אפשר לקפוץ:'), list);
+  main.append(h('div', { class: 'small muted', style: { marginTop: '12px' } }, 'קפיצה לשלב:'), jump,
+    h('p', { class: 'small muted' }, 'או לבחור משחק חופשי: עברו ל"משחק חופשי" למעלה.'));
 }
 
 function journeyAdvance(gameId) {
@@ -554,7 +600,7 @@ function endScreen(gm, result, adv) {
       h('h2', null, 'הסיבוב נגמר'),
       result?.title ? h('p', { class: 'muted' }, result.title) : null,
       journey ? h('div', { class: 'small muted' }, `${STAGES[state.journey.stage].emoji} ${STAGES[state.journey.stage].name} · ${state.journey.rounds}/${STAGES[state.journey.stage].rounds}`) : null),
-    journey ? btn('▶ המשחק הבא במסע', () => startGame(nextJourneyGame()), 'primary huge block') : null,
+    journey ? btn('🗺️ חזרה למפה, ממשיכים ביחד', () => go('home'), 'primary huge block') : null,
     adv === 'done' ? btn('🎟️ לכספת השוברים', () => go('vault'), 'gold huge block') : null,
     adv === 'done' ? btn('📊 סיכום הלילה', () => openSummary(), 'block') : null,
     btn(`🔁 עוד סיבוב של ${gm.title}`, () => startGame(gm.id), `${journey ? '' : 'primary huge '}block`),
@@ -577,6 +623,10 @@ function logGame(id, winner) {
     state.rivalry.gameWins[id] = gw;
   }
   if (state.log.length > 400) state.log.splice(0, state.log.length - 400);
+  // מד כימיה: כל משחק ביחד ממלא, תיקו ממלא יותר
+  const tie = !(winner === 0 || winner === 1);
+  state.chem = Math.min(100, (state.chem || 0) + (tie ? 16 : 11));
+  state.lastWin = { w: tie ? null : winner, t: Date.now() };
   save();
 }
 
@@ -817,7 +867,6 @@ function renderSettings() {
       row('🔄 תוכן חדש בכל ערב (בלי חזרות)', switchEl(state.fresh !== false, (v) => { state.fresh = v; save(); toast(v ? 'התוכן לא יחזור על עצמו בין ערבים' : 'התוכן יתחיל מחדש בכל ערב'); })),
       h('div', { class: 'small muted' }, `כבר יצאו ${Object.values(state.seen || {}).reduce((n, a) => n + (Array.isArray(a) ? a.length : 0), 0)} משימות ושאלות, והן לא יחזרו עד שהכול ייגמר. אחרי זה האפליקציה ממציאה חדשות.`),
       row('📳 רטט', switchEl(state.vibrate, (v) => { state.vibrate = v; save(); if (v) buzz(HAPTIC.ok); })),
-      row('💧 הפסקת מים כל 6 סיבובים', switchEl(state.water !== false, (v) => { state.water = v; state.nextWater = 0; save(); })),
       h('div', { class: 'field' }, h('b', null, '🔔 צלילים'), seg([[false, '🔕 שקט'], [true, '🔔 עם צלילים']], state.sound, (v) => setSound(v))),
       h('div', { class: 'small muted' }, 'עם צלילים: צלצול בסוף טיימר, צליל לניצחון, לעונש ולצ׳ייסר. במשחק ההקלטה ההפוכה הצלילים תמיד כבויים כדי שלא ייכנסו להקלטה.')),
     h('div', { class: 'card stack' },

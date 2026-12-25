@@ -321,5 +321,15 @@ export function openBedroom({ onExit } = {}) {
     root.append(dark);
   }
 
+  // דלת קסמים שנפתחת בכניסה
+  const door = h('div', { class: 'magic-door' },
+    h('div', { class: 'md-glow' }),
+    h('div', { class: 'md-panel md-l' }),
+    h('div', { class: 'md-panel md-r' }),
+    h('div', { class: 'md-sparks' }, Array.from({ length: 14 }, (_, i) => h('i', { style: { '--i': String(i) } }))),
+    h('div', { class: 'md-text' }, '🚪✨'));
+  screen.append(door);
+  buzz([30, 60, 30, 60, 120]);
+  setTimeout(() => door.remove(), 2600);
   gate();
 }

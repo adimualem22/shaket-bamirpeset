@@ -30,6 +30,8 @@ export function defaults() {
     voucherCustom: [],
     decks: {}, // חבילות ערבוב — נשמרות בין ערבים כדי שתוכן לא יחזור
     seen: {}, // היסטוריית תוכן שכבר יצא (גם מהמחולל), נשמרת בין ערבים
+    chem: 0, // מד כימיה משותף 0-100
+    lastWin: null, // תגובת הדמויות: {w, t}
     fresh: true, // תוכן חדש בכל ערב
     bedroom: { agree: {}, done: false, lvl: 1 }, // הסכם מיטה — מתאפס בכל ערב
     gameMem: {},
@@ -37,7 +39,7 @@ export function defaults() {
     log: [], // משחקים שהסתיימו הערב: {g, w, t}
     nightStart: 0,
     custom: { taboo: [], bottle: [], knowme: [] }, // תוכן משלכם
-    water: true, // הפסקת מים כל כמה סיבובים
+    water: false, // הפסקת מים הוסרה
     nextWater: 0,
     rivalry: { nights: [], gameWins: {} }, // נשמר בין ערבים
     escape: { ch: 0, starter: 0, done: false }, // חדר הבריחה — נשמר בין ערבים
@@ -77,7 +79,7 @@ function load() {
     merged.custom = { taboo: Array.isArray(c.taboo) ? c.taboo : [], bottle: Array.isArray(c.bottle) ? c.bottle : [], knowme: Array.isArray(c.knowme) ? c.knowme : [] };
     const r = saved.rivalry && typeof saved.rivalry === 'object' ? saved.rivalry : {};
     merged.rivalry = { nights: Array.isArray(r.nights) ? r.nights.slice(-200) : [], gameWins: r.gameWins && typeof r.gameWins === 'object' ? r.gameWins : {} };
-    merged.water = saved.water !== false;
+    merged.water = false;
     const es = saved.escape && typeof saved.escape === 'object' ? saved.escape : {};
     merged.escape = { ch: Number.isInteger(es.ch) && es.ch >= 0 && es.ch <= 15 ? es.ch : 0, starter: es.starter === 1 ? 1 : 0, done: !!es.done };
     merged.favs = Array.isArray(saved.favs) ? saved.favs.filter((x) => typeof x === 'string').slice(0, 60) : [];
@@ -132,7 +134,7 @@ export function closeNight(st) {
 
 export function resetEvening() {
   const keep = {
-    players: state.players,
+    players: state.players.map((pl) => ({ ...pl, drunk: 0 })),
     setupDone: state.setupDone,
     intensity: state.intensity,
     vibrate: state.vibrate,

@@ -251,7 +251,7 @@ export async function settle(result, { round = true, journey = false } = {}) {
       await runSurprise();
       surprised = true;
     }
-    const w = waterDue(state.rounds, state.nextWater, state.water !== false);
+    const w = waterDue(state.rounds, state.nextWater, false);
     state.nextWater = w.next;
     if (w.due && surprised) state.nextWater = state.rounds + 1; // לא שתי הפתעות ברצף
     else if (w.due) {
