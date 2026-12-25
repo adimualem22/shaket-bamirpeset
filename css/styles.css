@@ -698,11 +698,11 @@ main.mapview { padding: 0; overflow: hidden; }
 .hr-n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #16121f; font-weight: 900; }
 .canvas-wrap.race { min-height: 380px; }
 .canvas-wrap.wire { min-height: 420px; }
-.mboard { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; touch-action: none; width: min(100%, 52vh); margin: 0 auto; direction: ltr; user-select: none; -webkit-user-select: none; }
+.mboard { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; touch-action: none; width: min(100%, calc((100dvh - 340px) * .833)); flex: none; margin: 0 auto; direction: ltr; user-select: none; -webkit-user-select: none; }
 .mcell { aspect-ratio: 1; display: grid; place-items: center; font-size: 26px; border-radius: 14px; border: 3px solid var(--bg, #0d0926); background: #2a2160; background-clip: padding-box; pointer-events: none; }
 .mcell.mine { background-color: #7a1535; } .mcell.trail { background-color: #2f8f6a; } .mcell.boom { background-color: #d8332f; } .mcell.here { box-shadow: inset 0 0 0 3px var(--gold); }
 .medge { text-align: center; font-size: 13px; font-weight: 800; color: var(--muted); }
-.tray-wrap { position: relative; width: 290px; height: 290px; margin: 6px auto; direction: ltr; }
+.tray-wrap { position: relative; flex: none; width: 290px; height: 290px; margin: 6px auto; direction: ltr; }
 .tray { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, #4a3a2a 0 34%, #6b4a2c 35% 70%, #3d2917 71%); box-shadow: 0 0 0 4px #d9a441, 0 14px 40px rgba(0, 0, 0, .6); }
 .tray .shot { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px; display: grid; place-items: center; }
 .tray .shot span { font-size: 44px; display: block; transform: rotate(var(--r, 0deg)); transition: transform .3s, opacity .3s; }
@@ -715,3 +715,4 @@ main.mapview { padding: 0; overflow: hidden; }
 .hc-dot { position: absolute; width: 26px; height: 26px; margin: -13px; border-radius: 50%; border: 2px solid #fff; display: grid; place-items: center; font-size: 13px; font-weight: 900; color: #16121f; pointer-events: none; box-shadow: 0 0 14px rgba(0, 0, 0, .5); direction: ltr; } .hc-dot.real { transform: scale(1.4); color: #fff; }
 .hc-meter { --hc: #6a5fb0; display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-radius: 18px; font-size: 20px; background: color-mix(in srgb, var(--hc) 40%, #15103a); transition: background .25s; }
 @media (max-height: 700px) { .brim-glass { width: 180px; height: 200px; } .brim-half .pad { width: 108px; } }
+@media (max-height: 700px) { .tray-wrap { zoom: .74; } .dice .die { width: 40px; height: 40px; } .die i { width: 8px; height: 8px; } }
