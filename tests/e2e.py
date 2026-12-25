@@ -94,8 +94,33 @@ with sync_playwright() as pw:
     g.wait_for_selector('.door3d', timeout=15000); check('הדלת נפתחת לבד ב־100%', st('chem') == 100); g.wait_for_timeout(1500); shot(g, 'door')
     g.wait_for_selector('.door3d', state='detached', timeout=15000); g.wait_for_timeout(300); audit(g, 'חדר שינה'); shot(g, 'bedroom')
     g.get_by_text('חוזרים למרפסת').tap(); g.wait_for_timeout(500); audit(g, 'חזרה מהחדר'); check('חזרנו לבית', g.evaluate('__shaketDebug.view') == 'home')
-    g.get_by_role('button', name='הולכים למיטה').tap(); g.wait_for_timeout(700); t0 = g.evaluate('__shaketDebug.d3.W.cine.t'); g.locator('.door3d').tap(); g.wait_for_selector('.door3d', state='detached', timeout=8000); t1 = g.evaluate('__shaketDebug.d3.W.cine.t'); check('נגיעה מדלגת על הדלת', t1 < 3.4, f'{t0:.1f}->{t1:.1f}'); audit(g, 'חדר שינה אחרי דילוג')
+    g.get_by_role('button', name='הולכים למיטה').tap(); g.wait_for_timeout(700); t0 = g.evaluate('__shaketDebug.d3.W.cine.t'); g.locator('.door3d').tap(); g.wait_for_selector('.door3d', state='detached', timeout=8000); t1 = g.evaluate('__shaketDebug.d3.W.cine.t'); check('נגיעה מדלגת על הדלת', t1 < 3.4, f'{t0:.1f}->{t1:.1f}'); audit(g, 'חדר שינה אחרי דילוג'); check('הנגיעה לא עברה לכפתור שמתחת', g.get_by_text('עושים הסכם מיטה').count() == 1)
     check('בלי שגיאות (מסע)', not g.errs, g.errs or ''); b.close()
+
+    # כפתור חזור של הטלפון וכפתור דלג
+    b, g = page(pw, BASE); g.evaluate("__shaketDebug.startGame('vote')"); g.wait_for_timeout(300); audit(g, 'משחק במסך מלא'); shot(g, 'full'); g.locator('.fab-skip').tap(); g.wait_for_timeout(300); check('דלג ממסך מלא', g.evaluate('__shaketDebug.ctx.id') != 'vote' and g.locator('.fab-skip').count() == 0); b.close()
+    b, g = page(pw, BASE); view = lambda: g.evaluate('__shaketDebug.view'); gid = lambda: g.evaluate('__shaketDebug.ctx && __shaketDebug.ctx.id')
+    back = lambda: (g.evaluate('history.back()'), g.wait_for_timeout(450))
+    start = lambda: (g.locator('.hud-play .primary').tap(), g.wait_for_timeout(300))
+    start(); seen = [gid()]
+    for _ in range(4): g.locator('.skipbtn:visible').first.tap(); g.wait_for_timeout(250); seen.append(gid())
+    check('דלג עובר כל פעם למשחק אחר', len(set(seen)) == 5, seen); pos = g.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).journey.rounds"); check('דלג לא מקדם ולא מעניש', pos == 0 and g.evaluate("__shaketDebug.state.stats[0].sips+__shaketDebug.state.stats[1].sips") == 0)
+    audit(g, 'כותרת משחק'); shot(g, 'game'); back(); check('חזור בתחילת משחק: למפה', view() == 'home')
+    g.evaluate("__shaketDebug.startGame('steady')"); g.touchscreen.tap(200, 640); g.wait_for_timeout(300); g.evaluate("(()=>{const d=Date.now;Date.now=()=>d()+60000})()"); back(); check('חזור באמצע משחק שואל קודם', g.locator('.overlay').count() == 1 and view() == 'game'); shot(g, 'ask')
+    back(); check('חזור על השאלה: ממשיכים לשחק', view() == 'game' and g.locator('.overlay:not(.closing)').count() == 0)
+    g.locator('.ghead .backbtn').tap(); g.wait_for_timeout(300); g.get_by_text('כן, יוצאים').tap(); g.wait_for_timeout(400); check('אישור יציאה: למפה', view() == 'home')
+    g.locator('.pc-edit').first.tap(); g.wait_for_timeout(400); back(); check('חזור סוגר את עורך הדמות', g.locator('.overlay:not(.closing)').count() == 0 and view() == 'home')
+    g.get_by_role('button', name='הגדרות').tap(); g.wait_for_timeout(250); audit(g, 'הגדרות עם חזור'); back(); check('חזור מההגדרות: הביתה', view() == 'home')
+    g.get_by_role('button', name='הולכים למיטה').tap(); g.wait_for_timeout(500); g.locator('.door3d').tap(); g.wait_for_selector('.door3d', state='detached', timeout=8000)
+    g.get_by_text('עושים הסכם מיטה').tap(); g.wait_for_timeout(200); g.locator('.pass .btn.primary').tap(); g.wait_for_timeout(200); g.get_by_text('✅ כן').tap(); g.wait_for_timeout(200)
+    check('הסכם: שאלה 2', g.get_by_text('2 מתוך').count() == 1); back(); check('חזור בהסכם: השאלה הקודמת', g.get_by_text('1 מתוך').count() == 1)
+    back(); g.get_by_text('כן, לצאת').tap(); g.wait_for_timeout(400); g.get_by_text('מתחילים את הלילה').tap(); g.wait_for_timeout(300); back(); check('חזור על השאלה לא מתחיל בלי הסכם', g.get_by_text('נכנסים פנימה').count() >= 1 and g.locator('.bed-text').count() == 0)
+    back(); check('חזור יוצא מהחדר הביתה', g.locator('.bed-screen').count() == 0 and view() == 'home')
+    back(); check('חזור במסך הבית: אזהרה, לא יציאה', 'לצאת מהאפליקציה' in g.locator('.toast').inner_text() and view() == 'home'); g.wait_for_timeout(300); check('הלחיצה הבאה תצא', not g.evaluate('history.state && history.state.g'))
+    g.evaluate("__shaketDebug.state.mode='free';__shaketDebug.go('home')"); s2 = []
+    g.evaluate("__shaketDebug.startGame('vote')")
+    for _ in range(6): s2.append(gid()); g.evaluate("[...document.querySelectorAll('.skipbtn')].find(b=>b.offsetWidth).click()"); g.wait_for_timeout(120)
+    check('דלג במשחק חופשי בלי חזרות', len(set(s2)) == 6, s2); check('בלי שגיאות (חזור ודלג)', not g.errs, g.errs or ''); b.close()
 
     # בלי תמיכה בתלת־ממד: הכול חייב להמשיך לעבוד
     b, g = page(pw, BASE, args=['--no-sandbox', '--disable-gpu', '--disable-3d-apis', '--disable-background-networking']); g.wait_for_timeout(600)

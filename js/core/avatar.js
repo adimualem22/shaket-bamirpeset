@@ -40,7 +40,7 @@ export function openAvatarEditor(p, onDone) {
   o.card.classList.add('ed-card');
   render();
   const off = mount(host, 'solo', { p, focus: 'body', onTap: () => {} });
-  o.onclose = () => { off(); if (onDone) onDone(); };
+  o.onclose = () => { keepName(); save(); off(); if (onDone) onDone(); };
 }
 
 export const label = (p) => `${name(p)}`;

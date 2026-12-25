@@ -11,9 +11,10 @@ import { GAMES, byId } from './games/index.js';
 import { editPersonalList } from './games/forehead.js';
 import { nightSummary, fmtDuration, rivalryTable, balancePick } from './core/summary.js';
 import { editCustomContent, customCount } from './core/custom.js';
-import { openBedroom, voucherPool, voucherFill, agreementDone } from './core/bedroom.js';
+import { openBedroom, bedroomBack, voucherPool, voucherFill, agreementDone } from './core/bedroom.js';
 import { genFor } from './data/fresh.js';
 import { openAvatarEditor, drunkOf, drunkLabel } from './core/avatar.js';
+import { initBack, armExit } from './core/back.js';
 import { posOf, nodeCount, stageOfNode, ZONES } from './core/journey.js';
 import { mount as mount3d, refresh as refresh3d, preload as preload3d, debug as debug3d } from './core/stage3d.js';
 
@@ -34,6 +35,7 @@ app.append(topbar, navrow, main);
 let current = null; // ctx של המשחק הפעיל
 let swUpdatePending = false; // גרסה חדשה מחכה לטעינה מחדש
 let view = 'home';
+let gameAt = 0;
 
 // ---------- חום / צבע ניאון ----------
 function effectiveHeat() {
@@ -107,9 +109,11 @@ function renderNav() {
   navrow.style.display = '';
   const total = state.stats[0].vouchers + state.stats[1].vouchers;
   navrow.append(
-    h('button', { type: 'button', class: 'brand', 'aria-label': 'שקט במרפסת, למסך הבית', onclick: () => go('home') },
-      h('img', { class: 'brand-mark', src: './icons/icon.svg', alt: '' }),
-      h('span', { class: 'brand-word' }, 'שקט במרפסת')),
+    view === 'home'
+      ? h('button', { type: 'button', class: 'brand', 'aria-label': 'שקט במרפסת, למסך הבית', onclick: () => go('home') },
+        h('img', { class: 'brand-mark', src: './icons/icon.svg', alt: '' }),
+        h('span', { class: 'brand-word' }, 'שקט במרפסת'))
+      : h('button', { type: 'button', class: 'iconbtn backbtn', onclick: () => { buzz(HAPTIC.tap); go('home'); } }, '→ חזור'),
     h('div', { class: 'navbtns' },
       h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'סיכום הלילה', onclick: () => openSummary() }, '📊'),
       h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'הולכים למיטה', onclick: () => enterBedroom() }, '🛏️ למיטה'),
@@ -129,9 +133,11 @@ function setFull(on) {
   }
   let fab = document.querySelector('.fab-exit');
   if (on && !fab) {
-    fab = h('button', { type: 'button', class: 'fab-exit', 'aria-label': 'יציאה מהמשחק', onclick: () => leaveGame() }, '✕');
+    fab = h('button', { type: 'button', class: 'fab-exit', 'aria-label': 'יציאה מהמשחק', onclick: () => backFromGame() }, '✕');
     document.body.append(fab);
-  } else if (!on && fab) fab.remove();
+    // משחק שנפתח ישר במסך מלא: אין כותרת, אז הדילוג צף בצד השני
+    if (Date.now() - gameAt < 150) document.body.append(h('button', { type: 'button', class: 'fab-exit fab-skip skipbtn', 'aria-label': 'לדלג למשחק אחר', onclick: () => skipGame() }, h('span', null, '⏭'), 'דלג'));
+  } else if (!on) document.querySelectorAll('.fab-exit').forEach((f) => f.remove());
 }
 
 function stopGame() {
@@ -142,10 +148,55 @@ function stopGame() {
   setFull(false);
 }
 
+// gameAt: מתי התחיל המשחק (מוגדר למעלה)
+let asking = false;
 async function leaveGame() {
   if (current && current.busy) return;
   stopGame();
   go('home');
+}
+// באמצע משחק שואלים קודם, כדי שלחיצה בטעות לא תמחק אותו. בהתחלה או בסוף יוצאים מיד.
+async function sureToLeave(text, yes) {
+  if (!current || current.finished || Date.now() - gameAt < 8000) return true;
+  if (asking) return false;
+  asking = true;
+  const was = current;
+  const ok = await confirmBox(text, yes, 'ממשיכים לשחק');
+  asking = false;
+  return ok && current === was && !was.busy;
+}
+async function backFromGame() {
+  if (current && current.busy) return;
+  if (await sureToLeave('לצאת מהמשחק באמצע?', '→ כן, יוצאים')) leaveGame();
+}
+// "דלג": המשחק לא מעניין, עוברים מיד לאחר. בלי עונש, ובמסע נשארים באותו צומת.
+async function skipGame() {
+  if (!current || current.busy || current.finished) return;
+  if (!(await sureToLeave('לדלג על המשחק הזה ולעבור לאחר?', '⏭ כן, מדלגים'))) return;
+  const id = current.id;
+  buzz(HAPTIC.start);
+  if (state.mode === 'journey' && !state.journey.finished) { startGame(journeyNext(true).id); return; }
+  skipped.add(id);
+  const pool = () => filteredGames().filter((gm) => !skipped.has(gm.id));
+  if (!pool().length) { skipped.clear(); skipped.add(id); }
+  const list = pool().length ? pool() : GAMES.filter((gm) => gm.id !== 'escape' && gm.id !== id);
+  startGame(pick(list).id);
+}
+const skipped = new Set(); // משחק חופשי: מה שדילגתם עליו לא יחזור עד שייגמרו האחרים
+
+// חזור: סוגר את השכבה העליונה. true = טופל
+function handleBack() {
+  const ov = [...document.querySelectorAll('.overlay:not(.closing)')].pop();
+  if (ov) {
+    if (ov.api?.dismiss) ov.api.close();
+    else toast('קודם מסיימים עם החלון הזה 😉');
+    return;
+  }
+  if (bedroomBack()) return;
+  if (view === 'game') { backFromGame(); return; }
+  if (view === 'vault' || view === 'settings') { go('home'); return; }
+  toast('ללחוץ שוב על חזור כדי לצאת מהאפליקציה', 2500);
+  armExit();
 }
 
 // נכנסים פנימה: מצב חדר שינה (מסך מלא, בלי אלכוהול)
@@ -359,7 +410,8 @@ function skipToHot() {
 
 function nextJourneyGame() {
   const st = STAGES[state.journey.stage];
-  const opts = st.games.filter((id) => id !== state.journey.lastGame);
+  const no = state.journey.skipped || [];
+  const opts = st.games.filter((id) => id !== state.journey.lastGame && !no.includes(id));
   const list = opts.length ? opts : st.games;
   // מאזן חכם: מי שמפגר מקבל משחק שהוא חזק בו
   const bal = balancePick(list, state.log, state.rivalry?.gameWins);
@@ -376,10 +428,13 @@ function journeyNext(reroll = false) {
   const j = state.journey;
   const pos = posOf(STAGES, j);
   if (!j.next || j.next.pos !== pos || reroll) {
-    let id = nextJourneyGame();
+    // מה שדילגתם עליו לא חוזר באותו שלב, עד שכל המשחקים של השלב נגמרו
+    if (j.skippedStage !== j.stage) { j.skipped = []; j.skippedStage = j.stage; }
     if (reroll && j.next && j.next.pos === pos) {
-      for (let k = 0; k < 6 && id === j.next.id; k++) id = nextJourneyGame();
+      j.skipped.push(j.next.id);
+      if (STAGES[j.stage].games.every((g0) => g0 === j.lastGame || j.skipped.includes(g0))) j.skipped = [j.next.id];
     }
+    const id = nextJourneyGame();
     j.next = { pos, id };
     save();
   }
@@ -445,7 +500,7 @@ function renderJourney() {
       h('div', { class: 'hud-title' }, atDoor ? 'הגעתם לדלת הקסומה' : `שניכם הולכים ל${game.title} ${game.emoji}`),
       h('div', { class: 'hud-play' },
         btn(atDoor ? '🚪 נכנסים פנימה' : '▶ יוצאים לדרך', play, 'primary huge'),
-        atDoor ? null : h('button', { type: 'button', class: 'btn hud-dice', 'aria-label': 'להחליף משחק', onclick: () => { buzz(HAPTIC.tap); journeyNext(true); go('home'); } }, '🎲'))));
+        atDoor ? null : h('button', { type: 'button', class: 'btn hud-dice', 'aria-label': 'לדלג למשחק אחר', onclick: () => { buzz(HAPTIC.tap); journeyNext(true); go('home'); } }, h('span', null, '⏭'), 'דלג'))));
   main.append(host, top, side, bottom);
 
   const shown = typeof j.shown === 'number' ? j.shown : pos;
@@ -630,12 +685,13 @@ function startGame(id) {
   const groot = h('div', { class: 'groot' });
   const shell = h('div', { class: 'gshell' },
     h('div', { class: 'ghead' },
-      h('span', { style: { fontSize: '26px' } }, gm.emoji),
-      h('span', { class: 'tt' }, gm.title),
-      h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'יציאה מהמשחק', onclick: () => leaveGame() }, '✕ יציאה')),
+      h('button', { type: 'button', class: 'iconbtn backbtn', 'aria-label': 'חזור, יציאה מהמשחק', onclick: () => backFromGame() }, '→ חזור'),
+      h('span', { class: 'tt' }, `${gm.emoji} ${gm.title}`),
+      gm.id === 'escape' ? null : h('button', { type: 'button', class: 'iconbtn skipbtn', 'aria-label': 'לדלג למשחק אחר', onclick: () => skipGame() }, '⏭ דלג')),
     groot);
   main.append(shell);
   current = makeCtx(gm, groot);
+  gameAt = Date.now();
   requestWake();
   if (pendingNote) { toast(pendingNote, 3800); pendingNote = null; }
   try {
@@ -651,6 +707,7 @@ function endScreen(gm, result, adv) {
   const root = current?.root;
   if (!root) return;
   clear(root);
+  main.querySelector('.skipbtn')?.remove(); // המשחק נגמר, אין על מה לדלג
   const journey = state.mode === 'journey';
   const w = result?.winner;
   const endHost = h('div', { class: 'duo3d end3d' });
@@ -1039,6 +1096,7 @@ window.__shaketDebug = {
 
 // ---------- הפעלה ----------
 document.body.classList.add('ready');
+initBack(handleBack);
 go(state.setupDone ? 'home' : 'setup');
 preload3d();
 // קיצור דרך מהאייקון: index.html#escape פותח ישר את חדר הבריחה

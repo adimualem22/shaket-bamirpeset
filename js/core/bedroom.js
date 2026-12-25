@@ -53,6 +53,14 @@ export function voucherPool(all) {
 }
 
 let active = null;
+let onBackKey = null; // מה "חזור" עושה במסך הנוכחי של החדר
+
+// נקרא מכפתור "חזור" של הטלפון. true = החדר פתוח וטיפל בזה
+export function bedroomBack() {
+  if (!active) return false;
+  if (onBackKey) onBackKey();
+  return true;
+}
 
 function mkCtx() {
   const rafs = new Set();
@@ -73,15 +81,21 @@ function mkCtx() {
 }
 
 // ---------- הסכם מיטה ----------
-async function runAgreement(root) {
+async function runAgreement(root, leaveIt) {
   const answers = [{}, {}];
+  const quit = async () => {
+    if (!Object.keys(answers[0]).length || await confirmBox('לצאת מההסכם? התשובות שסימנתם לא יישמרו.', 'כן, לצאת', 'ממשיכים לסמן')) leaveIt();
+  };
   for (const p of [0, 1]) {
+    onBackKey = quit;
     await passPhone(root, p, `${g(p, 'סמן', 'סמני')} לכל דבר כן / אולי / לא. זה סודי: ${name(1 - p)} לא רואה מה ענית, רק מה ששניכם הסכמתם עליו.`);
     for (let i = 0; i < ACTIONS.length; i++) {
       const a = ACTIONS[i];
       const ans = await new Promise((resolve) => {
         clear(root);
         const pick = (v) => { buzz(HAPTIC.tap); resolve(v); };
+        // חזור = השאלה הקודמת של אותו שחקן בלבד (אי אפשר לחזור לתשובות של השני)
+        onBackKey = () => { if (i > 0) pick('back'); else quit(); };
         root.append(h('div', { class: 'pass' },
           h('div', { class: 'small muted' }, `${name(p)} · ${i + 1} מתוך ${ACTIONS.length} · ${LVL_BY[a.lvl].emoji} ${LVL_BY[a.lvl].name}`),
           h('div', { class: 'progress', style: { width: '100%' } }, h('i', { style: { width: `${((i) / ACTIONS.length) * 100}%` } })),
@@ -90,8 +104,10 @@ async function runAgreement(root) {
           h('div', { class: 'stack', style: { width: '100%' } },
             btn('✅ כן', () => pick('y'), 'good huge block'),
             btn('🤔 אולי', () => pick('m'), 'gold block'),
-            btn('⛔ לא', () => pick('n'), 'bad block'))));
+            btn('⛔ לא', () => pick('n'), 'bad block')),
+          i > 0 ? btn('→ לשאלה הקודמת', () => pick('back'), 'ghost sm') : null));
       });
+      if (ans === 'back') { i -= 2; continue; }
       answers[p][a.id] = ans;
     }
   }
@@ -131,6 +147,7 @@ export function openBedroom({ onExit } = {}) {
   const stopTimer = () => { if (curTimer) { curTimer.stop(); curTimer = null; } };
 
   function leave(arg) {
+    onBackKey = null;
     stopTimer();
     ctx.dispose();
     screen.remove();
@@ -160,6 +177,7 @@ export function openBedroom({ onExit } = {}) {
   function gate() {
     stopTimer();
     clear(root);
+    onBackKey = () => leave();
     const lvl = state.bedroom.lvl || 1;
     root.append(h('div', { class: 'bed-body stack' },
       h('div', { class: 'center', style: { fontSize: '64px' } }, '🚪'),
@@ -171,7 +189,8 @@ export function openBedroom({ onExit } = {}) {
           ? 'השלבים והשוברים מותאמים למה שהסכמתם. אפשר לעדכן אותו בכל רגע.'
           : 'כל אחד מסמן בסוד כן / אולי / לא. רק מה ששניכם לא אמרתם עליו "לא" ייכנס.'),
         btn(agreementDone() ? '🔁 מעדכנים הסכם' : '🤝 עושים הסכם מיטה', async () => {
-          await runAgreement(root);
+          await runAgreement(root, gate);
+          onBackKey = gate;
           agreementSummary(root, state.bedroom.agree, gate);
         }, agreementDone() ? 'block' : 'primary huge block')),
       h('div', { class: 'card stack' },
@@ -185,12 +204,15 @@ export function openBedroom({ onExit } = {}) {
   async function begin(startLvl) {
     if (!agreementDone()) {
       const go = await confirmBox('אין עדיין הסכם מיטה. לעשות אותו עכשיו? זה לוקח כמה דקות ושומר על שניכם.', '🤝 כן, בואו נעשה', 'לא, אפשר להתחיל');
+      if (go === null) return; // לחצו חזור: לא מתחילים בלי החלטה
       if (go) {
-        await runAgreement(root);
+        await runAgreement(root, gate);
+        onBackKey = gate;
         agreementSummary(root, state.bedroom.agree, () => begin(startLvl));
         return;
       }
     }
+    onBackKey = gate;
     const agree = agreementDone() ? state.bedroom.agree : Object.fromEntries(ACTIONS.map((a) => [a.id, 'm']));
     const plan = planSteps(agree, startLvl);
     if (!plan.length) {
@@ -312,11 +334,12 @@ export function openBedroom({ onExit } = {}) {
 
   function blackout() {
     clear(root);
+    onBackKey = () => { onBackKey = gate; finale(); };
     const dark = h('div', { class: 'bed-dark', role: 'button', 'aria-label': 'להחזיר את המסך' }, h('span', null, 'ללחוץ פעמיים בשביל להחזיר'));
     let last = 0;
     dark.addEventListener('click', () => {
       const now = Date.now();
-      if (now - last < 600) { buzz(HAPTIC.tap); finale(); }
+      if (now - last < 600) { buzz(HAPTIC.tap); onBackKey = gate; finale(); }
       last = now;
     });
     root.append(dark);
@@ -339,9 +362,9 @@ export function openBedroom({ onExit } = {}) {
     h('div', { class: 'md-text' }, '🚪✨'));
   if (ready3d()) {
     doorEl = h('div', { class: 'door3d', role: 'button', 'aria-label': 'לדלג על הפתיחה' });
-    doorEl.addEventListener('click', endDoor);
+    doorEl.addEventListener('click', endDoor); // רק click: סגירה כבר ב־pointerup הייתה מעבירה את הלחיצה לכפתור שמתחת
     screen.append(doorEl);
-    offDoor = mount3d(doorEl, 'door', { onDone: endDoor, onTap: endDoor });
+    offDoor = mount3d(doorEl, 'door', { onDone: endDoor });
     setTimeout(endDoor, 7000); // רשת ביטחון: הדלת אף פעם לא נשארת מעל הכפתורים
   } else {
     doorEl = flatDoor();

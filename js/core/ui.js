@@ -72,6 +72,7 @@ export function overlay(content, { cls = '', dismiss = false } = {}) {
   const ov = h('div', { class: `overlay ${cls}` }, card);
   let closed = false;
   const api = {
+    dismiss,
     el: ov,
     card,
     close() {
@@ -89,6 +90,7 @@ export function overlay(content, { cls = '', dismiss = false } = {}) {
       if (e.target === ov) api.close();
     });
   }
+  ov.api = api;
   document.body.append(ov);
   requestAnimationFrame(() => ov.classList.add('show'));
   return api;
@@ -107,7 +109,7 @@ export function confirmBox(text, yes = 'כן', no = 'ביטול') {
         btn(yes, () => { answered = true; o.close(); resolve(true); }, 'primary'),
         btn(no, () => { answered = true; o.close(); resolve(false); }, 'ghost')),
     ], { dismiss: true });
-    o.onclose = () => { if (!answered) resolve(false); };
+    o.onclose = () => { if (!answered) resolve(null); }; // null = נסגר בלי לענות
   });
 }
 
