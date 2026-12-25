@@ -3,7 +3,7 @@ import { h, clear, btn, buzz, HAPTIC, makeTimer, passPhone } from '../core/ui.js
 import { name, g } from '../core/gender.js';
 import WORDS from '../data/drawing.js';
 
-const ROUND_SEC = 30;
+const ROUND_SEC = 20;
 const FADE_MS = 3000;
 
 export function drawingResult(drawer, guesser, guessedAt) {

@@ -120,4 +120,8 @@ function bindTouch() {
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
 }
 
+// חם־קר: נקודה על גוף הדמות מתוך מגע, וחזרה למסך
+export function soloHit(x, y) { return W && W.mode === 'solo' ? W.soloHit(x, y) : null; }
+export function soloPoint(pt) { return W ? W.soloPoint(pt) : { x: 0, y: 0 }; }
+
 export function debug() { return { status, W, cur }; }

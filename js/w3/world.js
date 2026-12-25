@@ -343,7 +343,7 @@ export class World {
   setMode(mode, opt = {}) {
     const prev = this.mode; this.mode = mode; this.opt = opt; this.camPos = null; this.solo.children.filter((o) => o.userData.person).forEach((o) => this.solo.remove(o)); this.pan = 0; this.yaw = 0;
     this.players.forEach((p) => { p.holdGlass = true; p.speed = 0; p.root.userData.person = 1; p.root.visible = true; p.set('idle'); });
-    if (mode === 'solo') { const p = this.players[opt.p]; this.solo.add(p.root); p.root.position.set(0, 0, 0); p.root.rotation.y = 0; this.soloYaw = 0.25; this.soloHead = 0; } else if (this.nodes) { if (this.pos != null && !this.walk) this.u = this.pos; this.walkK = 0; this.sepNow = mode === 'duo' ? 0.46 : 0.5; this.place(); }
+    if (mode === 'solo') { const p = this.players[opt.p]; this.solo.add(p.root); p.root.position.set(0, 0, 0); p.root.rotation.y = 0; this.soloYaw = opt.front ? 0 : 0.25; this.soloHead = 0; if (opt.bare) p.holdGlass = false; } else if (this.nodes) { if (this.pos != null && !this.walk) this.u = this.pos; this.walkK = 0; this.sepNow = mode === 'duo' ? 0.46 : 0.5; this.place(); }
     if (mode === 'door') { this.cine = { t: 0, u0: this.u, done: opt.onDone }; this.walk = null; this.players.forEach((p, i) => { p.holdGlass = false; p.inner = i ? 'R' : 'L'; p.set('hold'); }); this.sepNow = 0.36; this.u = this.N - 1; this.walkK = 1; this.place(); } else if (prev === 'door') this.setDoor(0);
   }
 
@@ -427,6 +427,19 @@ export class World {
   }
 
   project(v) { const p = v.clone().project(this.cam); return { x: ((p.x + 1) / 2) * this.w, y: ((1 - p.y) / 2) * this.h, z: p.z }; }
+
+  // נקודת מגע על הגוף בסצנת הדמות הבודדת (מטרים), עם סימון אזורים ששמורים לחדר
+  soloHit(x, y) {
+    const p = this.players[this.opt.p]; if (!p) return null;
+    p.root.updateMatrixWorld(true); this.ray = this.ray || new T.Raycaster();
+    this.ray.setFromCamera(new T.Vector2((x / this.w) * 2 - 1, 1 - (y / this.h) * 2), this.soloCam);
+    p.mesh.computeBoundingSphere(); const hit = this.ray.intersectObject(p.mesh, false)[0]; if (!hit) return null;
+    const q = hit.point; const at = (n) => p.bones[p.by[n]].getWorldPosition(V(0, 0, 0)); const neck = at('Neck'); const head = at('Head'); const hips = at('Hips'); const ax = Math.abs(q.x - hips.x);
+    let zone = null; if (q.y > neck.y - 0.035 && q.y < head.y + 0.03 && Math.abs(q.x - neck.x) < 0.12) zone = 'neck'; else if (ax < 0.15 && q.y < hips.y + 0.08 && q.y > hips.y - 0.2) zone = 'private'; else if (p.sex === 'f' && Math.abs(q.x - neck.x) < 0.17 && q.y < neck.y - 0.07 && q.y > neck.y - 0.3) zone = 'private';
+    return { x: q.x, y: q.y, z: q.z, zone };
+  }
+
+  soloPoint(pt) { const v = V(pt.x, pt.y, pt.z || 0).project(this.soloCam); return { x: ((v.x + 1) / 2) * this.w, y: ((1 - v.y) / 2) * this.h }; }
 
   // מה נמצא מתחת לאצבע
   pick(x, y) {

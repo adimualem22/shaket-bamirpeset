@@ -233,7 +233,7 @@ function renderSetup() {
     h('div', { class: 'hero' },
       setupHost,
       h('h1', null, 'שקט במרפסת'),
-      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 18 מיני-משחקים וחדר בריחה של 15 פרקים, מתחיל רגוע ונגמר בסף רתיחה.')),
+      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 26 מיני-משחקים וחדר בריחה של 15 פרקים, מתחיל רגוע ונגמר בסף רתיחה.')),
     h('div', { class: 'card stack' },
       h('label', { class: 'field' }, '🙋‍♂️ השם שלו', n0),
       h('label', { class: 'field' }, '🙋‍♀️ השם שלה', n1),
@@ -265,8 +265,9 @@ const CATS = [
 const GAME_CAT = {
   story: 'talk', forehead: 'talk', taboo: 'talk', vote: 'talk', knowme: 'talk', truths: 'talk', nolaugh: 'talk', reverse: 'talk', bottle: 'talk', escape: 'talk',
   clock: 'speed', reflex: 'speed', bomb: 'speed', sprint: 'speed', typing: 'speed', rhythm: 'speed',
-  simon: 'brain', trivia: 'brain', battleship: 'brain', changed: 'brain', drawing: 'brain',
-  twister: 'touch', safe: 'touch', steady: 'touch', tower: 'touch', balloon: 'touch',
+  simon: 'brain', trivia: 'brain', battleship: 'brain', drawing: 'brain',
+  twister: 'touch', steady: 'touch', tower: 'touch', balloon: 'touch',
+  brim: 'touch', wire: 'touch', mines: 'talk', hotcold: 'touch', poison: 'brain', liar: 'brain', horses: 'speed', roulette: 'speed',
 };
 function isFav(id) { return Array.isArray(state.favs) && state.favs.includes(id); }
 function toggleFav(id) {
