@@ -1,5 +1,5 @@
 // Service Worker קליל: שומר את כל האפליקציה במטמון לעבודה גם בלי רשת
-const VERSION = 'shaket-v2.0.1';
+const VERSION = 'shaket-v2.0.2';
 const ASSETS = [
   './',
   './css/styles.css',
@@ -79,7 +79,10 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // cache: 'reload' עוקף את מטמון הדפדפן, כדי שגרסה חדשה לא תישמר עם קבצים ישנים
+  e.waitUntil(caches.open(VERSION)
+    .then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

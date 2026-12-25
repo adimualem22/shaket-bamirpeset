@@ -29,6 +29,7 @@ clear(app);
 app.append(topbar, navrow, main);
 
 let current = null; // ctx של המשחק הפעיל
+let swUpdatePending = false; // גרסה חדשה מחכה לטעינה מחדש
 let view = 'home';
 
 // ---------- חום / צבע ניאון ----------
@@ -149,6 +150,7 @@ function enterBedroom() {
 
 function go(v) {
   if (view === 'game' && v !== 'game') stopGame();
+  if (swUpdatePending && v !== 'game') { window.location.reload(); return; }
   view = v;
   main.scrollTop = 0;
   applyHeat();
@@ -901,6 +903,14 @@ if (window.visualViewport) {
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+  // כשגרסה חדשה נכנסת לתוקף: טוענים מחדש, אבל לא באמצע משחק
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || swUpdatePending) return;
+    swUpdatePending = true;
+    if (view !== 'game') window.location.reload();
+    else toast('יש גרסה חדשה. היא תיטען כשתחזרו למסך הבית 🌙', 3500);
   });
 }
 
