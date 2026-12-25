@@ -40,6 +40,10 @@ export function defaults() {
     water: true, // הפסקת מים כל כמה סיבובים
     nextWater: 0,
     rivalry: { nights: [], gameWins: {} }, // נשמר בין ערבים
+    escape: { ch: 0, starter: 0, done: false }, // חדר הבריחה — נשמר בין ערבים
+    favs: [], // משחקים מועדפים
+    played: {}, // כמה פעמים שיחקתם בכל משחק, מכל הערבים
+    homeCat: 'all', // סינון במסך הבית
   };
 }
 
@@ -74,6 +78,11 @@ function load() {
     const r = saved.rivalry && typeof saved.rivalry === 'object' ? saved.rivalry : {};
     merged.rivalry = { nights: Array.isArray(r.nights) ? r.nights.slice(-200) : [], gameWins: r.gameWins && typeof r.gameWins === 'object' ? r.gameWins : {} };
     merged.water = saved.water !== false;
+    const es = saved.escape && typeof saved.escape === 'object' ? saved.escape : {};
+    merged.escape = { ch: Number.isInteger(es.ch) && es.ch >= 0 && es.ch <= 15 ? es.ch : 0, starter: es.starter === 1 ? 1 : 0, done: !!es.done };
+    merged.favs = Array.isArray(saved.favs) ? saved.favs.filter((x) => typeof x === 'string').slice(0, 60) : [];
+    merged.played = saved.played && typeof saved.played === 'object' && !Array.isArray(saved.played) ? saved.played : {};
+    if (typeof merged.homeCat !== 'string') merged.homeCat = 'all';
     return merged;
   } catch {
     return base;
@@ -128,6 +137,10 @@ export function resetEvening() {
     rivalry: closeNight(state),
     fresh: state.fresh,
     seen: state.seen,
+    escape: state.escape,
+    favs: state.favs,
+    played: state.played,
+    homeCat: state.homeCat,
   };
   // "תוכן חדש": חבילות הערבוב נשמרות בין ערבים, כך שמשימות ושאלות לא חוזרות
   // עד שכל התוכן יצא. אפשר לכבות בהגדרות.

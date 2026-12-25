@@ -1,4 +1,4 @@
-// רישום 25 המיני-משחקים: 10 המקוריים, 7 שנוספו, 3 עם חיישנים ורטט, ו-5 חדשים (מקצב, מגדל, בלון, שקר, מה השתנה)
+// רישום 26 המשחקים: 25 מיני-משחקים וחדר הבריחה "ננעלנו במרפסת" (15 פרקים)
 import reverse from './reverse.js';
 import story from './story.js';
 import clock from './clock.js';
@@ -24,7 +24,8 @@ import tower from './tower.js';
 import balloon from './balloon.js';
 import truths from './truths.js';
 import changed from './changed.js';
+import escapeRoom from './escape.js';
 
 export const GAMES = [reverse, story, clock, forehead, taboo, drawing, twister, typing, vote, battleship,
-  bomb, reflex, simon, knowme, trivia, sprint, nolaugh, safe, bottle, steady, rhythm, tower, balloon, truths, changed];
+  bomb, reflex, simon, knowme, trivia, sprint, nolaugh, safe, bottle, steady, rhythm, tower, balloon, truths, changed, escapeRoom];
 export const byId = Object.fromEntries(GAMES.map((gm) => [gm.id, gm]));

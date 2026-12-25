@@ -98,7 +98,9 @@ function renderNav() {
   navrow.style.display = '';
   const total = state.stats[0].vouchers + state.stats[1].vouchers;
   navrow.append(
-    h('button', { type: 'button', class: 'brand', style: { background: 'none', border: '0', color: 'inherit', font: 'inherit', fontWeight: '900', fontSize: '20px' }, onclick: () => go('home') }, 'שקט במרפסת 🌙'),
+    h('button', { type: 'button', class: 'brand', 'aria-label': 'שקט במרפסת, למסך הבית', onclick: () => go('home') },
+      h('img', { class: 'brand-mark', src: './icons/icon.svg', alt: '' }),
+      h('span', { class: 'brand-word' }, 'שקט במרפסת')),
     h('div', { class: 'navbtns' },
       h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'סיכום הלילה', onclick: () => openSummary() }, '📊'),
       h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'נכנסים פנימה', onclick: () => enterBedroom() }, '🚪'),
@@ -169,7 +171,7 @@ function renderSetup() {
     h('div', { class: 'hero' },
       h('img', { class: 'logo', src: './icons/icon.svg', alt: '' }),
       h('h1', null, 'שקט במרפסת'),
-      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 25 מיני-משחקים, מתחיל רגוע ונגמר בסף רתיחה.')),
+      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 25 מיני-משחקים וחדר בריחה של 15 פרקים, מתחיל רגוע ונגמר בסף רתיחה.')),
     h('div', { class: 'card stack' },
       h('label', { class: 'field' }, '🙋‍♂️ השם שלו', n0),
       h('label', { class: 'field' }, '🙋‍♀️ השם שלה', n1),
@@ -188,11 +190,57 @@ function renderSetup() {
 }
 
 // ---------- בית ----------
+// קטגוריות לסינון במסך הבית
+const CATS = [
+  ['all', '✨ הכול'],
+  ['fav', '⭐ מועדפים'],
+  ['talk', '💬 דיבור ודמיון'],
+  ['speed', '⚡ מהירות'],
+  ['brain', '🧠 ראש וזיכרון'],
+  ['touch', '📳 חיישנים ומגע'],
+];
+const GAME_CAT = {
+  story: 'talk', forehead: 'talk', taboo: 'talk', vote: 'talk', knowme: 'talk', truths: 'talk', nolaugh: 'talk', reverse: 'talk', bottle: 'talk', escape: 'talk',
+  clock: 'speed', reflex: 'speed', bomb: 'speed', sprint: 'speed', typing: 'speed', rhythm: 'speed',
+  simon: 'brain', trivia: 'brain', battleship: 'brain', changed: 'brain', drawing: 'brain',
+  twister: 'touch', safe: 'touch', steady: 'touch', tower: 'touch', balloon: 'touch',
+};
+function isFav(id) { return Array.isArray(state.favs) && state.favs.includes(id); }
+function toggleFav(id) {
+  if (!Array.isArray(state.favs)) state.favs = [];
+  const i = state.favs.indexOf(id);
+  if (i >= 0) state.favs.splice(i, 1);
+  else state.favs.push(id);
+  save();
+  buzz(HAPTIC.tap);
+}
+
 function gameCard(gm, onPick) {
-  return h('button', { type: 'button', class: 'gcard', onclick: () => { buzz(HAPTIC.tap); onPick(gm.id); } },
+  const played = (state.played && state.played[gm.id]) || 0;
+  const star = h('button', { type: 'button', class: `gstar ${isFav(gm.id) ? 'on' : ''}`, 'aria-label': isFav(gm.id) ? `להוריד את ${gm.title} מהמועדפים` : `להוסיף את ${gm.title} למועדפים` }, isFav(gm.id) ? '★' : '☆');
+  star.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleFav(gm.id);
+    const on = isFav(gm.id);
+    star.classList.toggle('on', on);
+    star.textContent = on ? '★' : '☆';
+    star.setAttribute('aria-label', on ? `להוריד את ${gm.title} מהמועדפים` : `להוסיף את ${gm.title} למועדפים`);
+    if (view === 'home' && state.homeCat === 'fav' && !on) renderHomeKeep();
+  });
+  const card = h('div', { class: `gcard cat-${GAME_CAT[gm.id] || 'talk'}`, role: 'button', tabindex: '0', 'data-id': gm.id, onclick: () => { buzz(HAPTIC.tap); onPick(gm.id); } },
     h('div', { class: 'em' }, gm.emoji),
     h('div', { class: 'tt' }, gm.title),
-    h('div', { class: 'ds' }, gm.desc));
+    h('div', { class: 'ds' }, gm.desc),
+    played ? null : h('span', { class: 'gnew' }, 'חדש'),
+    star);
+  card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(gm.id); } });
+  return card;
+}
+// רענון מסך הבית בלי לקפוץ לראש הדף
+function renderHomeKeep() {
+  const y = main.scrollTop;
+  renderHome();
+  main.scrollTop = y;
 }
 
 function renderHome() {
@@ -204,21 +252,72 @@ function renderHome() {
   main.append(tabs);
   if (state.mode === 'journey') renderJourney();
   else renderFree();
-  main.append(h('div', { class: 'card stack', style: { marginTop: '16px' } },
+  main.append(h('div', { class: 'card stack bed-card', style: { marginTop: '16px' } },
     h('b', null, '🚪 מוכנים להיכנס פנימה?'),
     h('div', { class: 'small muted' }, 'מצב חדר שינה: בלי אלכוהול, עם הסכם מיטה (כן/אולי/לא) ושלבים מודרכים. יש כפתור עצירה בכל רגע.'),
     btn(agreementDone() ? '🚪 נכנסים פנימה' : '🤝 הסכם מיטה ונכנסים פנימה', () => enterBedroom(), 'gold block'),
     btn('⏭️ דלג לשלב החם', () => skipToHot(), 'ghost block')));
 }
 
+// כרטיס מודגש: חדר הבריחה, עם ההתקדמות
+function escapeCard() {
+  const e = state.escape || { ch: 0, done: false };
+  const total = 15;
+  const label = e.done ? 'ברחתם! אפשר להתחיל מחדש' : e.ch > 0 ? `נעצרתם בפרק ${e.ch + 1} מתוך ${total}` : '15 פרקים של חידות, קודים ומשימות זוגיות';
+  return h('button', { type: 'button', class: 'escape-card', onclick: () => { buzz(HAPTIC.tap); startGame('escape'); } },
+    h('div', { class: 'esc-ic' }, '🗝️'),
+    h('div', { class: 'esc-txt' },
+      h('div', { class: 'esc-kicker' }, 'חדר בריחה בסיפור'),
+      h('div', { class: 'esc-name' }, 'ננעלנו במרפסת'),
+      h('div', { class: 'small muted' }, label),
+      h('div', { class: 'progress' }, h('i', { style: { width: `${Math.round((e.done ? total : e.ch) / total * 100)}%` } }))),
+    h('div', { class: 'esc-go' }, e.ch > 0 && !e.done ? '▶' : '🔦'));
+}
+
+function filteredGames() {
+  const cat = state.homeCat || 'all';
+  const list = GAMES.filter((gm) => gm.id !== 'escape');
+  if (cat === 'all') return list;
+  if (cat === 'fav') return list.filter((gm) => isFav(gm.id));
+  return list.filter((gm) => GAME_CAT[gm.id] === cat);
+}
+
+function surprise() {
+  const list = filteredGames();
+  const pool = list.length ? list : GAMES.filter((gm) => gm.id !== 'escape');
+  const last = state.log && state.log.length ? state.log[state.log.length - 1].g : null;
+  const fresh = pool.filter((gm) => gm.id !== last);
+  const pickFrom = fresh.length ? fresh : pool;
+  // משחקים שעוד לא שיחקתם מקבלים עדיפות קלה
+  const weighted = [];
+  pickFrom.forEach((gm) => { const n = (state.played && state.played[gm.id]) || 0; for (let k = 0; k < (n ? 1 : 3); k++) weighted.push(gm); });
+  const gm = pick(weighted);
+  buzz(HAPTIC.start);
+  toast(`🎲 יצא: ${gm.emoji} ${gm.title}`, 1600);
+  startGame(gm.id);
+}
+
 function renderFree() {
-  const chips = h('div', { class: 'chips', style: { marginBottom: '12px' } });
+  main.append(escapeCard());
+  const chips = h('div', { class: 'chips heat-chips' });
   HEATS.forEach(([k, label]) => {
-    chips.append(h('button', { type: 'button', class: `chip ${state.heat === k ? 'on' : ''}`, onclick: () => { state.heat = k; save(); buzz(HAPTIC.tap); go('home'); } }, label));
+    chips.append(h('button', { type: 'button', class: `chip ${state.heat === k ? 'on' : ''}`, onclick: () => { state.heat = k; save(); buzz(HAPTIC.tap); renderHomeKeep(); applyHeat(); } }, label));
   });
+  const cats = h('div', { class: 'cat-row' });
+  CATS.forEach(([k, label]) => {
+    const count = k === 'fav' ? (state.favs || []).length : null;
+    cats.append(h('button', { type: 'button', class: `cat ${state.homeCat === k ? 'on' : ''}`, onclick: () => { state.homeCat = k; save(); buzz(HAPTIC.tap); renderHomeKeep(); } }, count != null ? `${label} (${count})` : label));
+  });
+  const list = filteredGames();
   const grid = h('div', { class: 'grid' });
-  GAMES.forEach((gm) => grid.append(gameCard(gm, (id) => startGame(id))));
-  main.append(h('div', { class: 'small muted', style: { marginBottom: '6px' } }, 'רמת חום לתוכן:'), chips, grid);
+  list.forEach((gm) => grid.append(gameCard(gm, (id) => startGame(id))));
+  main.append(
+    h('div', { class: 'section-label' }, 'רמת חום לתוכן'), chips,
+    h('div', { class: 'free-tools' },
+      h('div', { class: 'section-label' }, `המשחקים (${list.length})`),
+      btn('🎲 תפתיעו אותנו', () => surprise(), 'sm surprise-btn')),
+    cats,
+    list.length ? grid : h('div', { class: 'card center muted' }, state.homeCat === 'fav' ? 'עוד אין מועדפים. לוחצים על ☆ בפינה של משחק כדי לשמור אותו כאן.' : 'אין משחקים בקטגוריה הזו.'));
 }
 
 // כפתור "דלג לשלב החם": קופצים לשלב האחרון במסע (סף רתיחה)
@@ -466,6 +565,8 @@ function logGame(id, winner) {
   if (!Array.isArray(state.log)) state.log = [];
   if (!state.nightStart) state.nightStart = Date.now();
   state.log.push({ g: id, w: winner === 0 || winner === 1 ? winner : null, t: Date.now() });
+  if (!state.played || typeof state.played !== 'object') state.played = {};
+  state.played[id] = (state.played[id] || 0) + 1;
   if (winner === 0 || winner === 1) {
     if (!state.rivalry || typeof state.rivalry !== 'object') state.rivalry = { nights: [], gameWins: {} };
     if (!state.rivalry.gameWins) state.rivalry.gameWins = {};
@@ -816,3 +917,8 @@ window.__shaketDebug = {
 // ---------- הפעלה ----------
 document.body.classList.add('ready');
 go(state.setupDone ? 'home' : 'setup');
+// קיצור דרך מהאייקון: index.html#escape פותח ישר את חדר הבריחה
+if (state.setupDone && location.hash === '#escape') {
+  window.history.replaceState(null, '', location.pathname + location.search);
+  startGame('escape');
+}

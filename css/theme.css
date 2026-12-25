@@ -1,0 +1,230 @@
+/* שקט במרפסת — עיצוב "לילה במרפסת" (2026-12)
+   שמיים כחולים-סגולים, ירח, שרשרת נורות חמות וזכוכית רכה.
+   נטען אחרי styles.css ודורס אותו. כדי לחזור לעיצוב הקודם: להסיר את הקישור לקובץ הזה מ-index.html. */
+
+@font-face { font-family: 'Rubik'; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/rubik-hebrew-400-normal.woff2) format('woff2'); unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: 'Rubik'; font-style: normal; font-weight: 700; font-display: swap; src: url(../fonts/rubik-hebrew-700-normal.woff2) format('woff2'); unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: 'Rubik'; font-style: normal; font-weight: 900; font-display: swap; src: url(../fonts/rubik-hebrew-900-normal.woff2) format('woff2'); unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: 'Rubik'; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/rubik-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Rubik'; font-style: normal; font-weight: 700; font-display: swap; src: url(../fonts/rubik-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Rubik'; font-style: normal; font-weight: 900; font-display: swap; src: url(../fonts/rubik-latin-900-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Suez One'; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/suez-one-hebrew-400-normal.woff2) format('woff2'); unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: 'Suez One'; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/suez-one-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }
+
+:root {
+  --bg: #0d0b22;
+  --bg2: #1c1645;
+  --card: #1a1640;
+  --card2: #251f55;
+  --glass: rgba(33, 28, 78, .62);
+  --line: rgba(178, 166, 255, .17);
+  --text: #fbf5e8;
+  --muted: #b6aed8;
+  --accent: #ffb547;
+  --ink: #1a1233;
+  --good: #3fe0a8;
+  --bad: #ff5d76;
+  --gold: #ffd46b;
+  --moon: #ffe7ad;
+  --p0: #72d8ff;
+  --p1: #ff92ad;
+  --r: 22px;
+  --display: 'Suez One', 'Rubik', system-ui, sans-serif;
+}
+body[data-heat="calm"]  { --accent: #7fe3d4; }
+body[data-heat="comp"]  { --accent: #b893ff; }
+body[data-heat="spicy"] { --accent: #ff6b86; }
+body[data-heat="mix"]   { --accent: #ffb547; }
+body[data-heat="bed"]   { --accent: #ff5a7a; --bg: #12061a; --bg2: #2a0d2c; --card: #220b26; --card2: #321236; --glass: rgba(50, 16, 52, .66); --line: rgba(255, 140, 180, .18); }
+
+body {
+  font-family: 'Rubik', system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Hebrew", Arial, sans-serif;
+  background:
+    radial-gradient(90% 45% at 85% -8%, color-mix(in srgb, var(--moon) 16%, transparent), transparent 65%),
+    radial-gradient(120% 60% at 20% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--bg2) 0%, var(--bg) 55%, #07061a 100%);
+  background-attachment: fixed;
+}
+/* כוכבים קטנים ברקע */
+body::before {
+  content: "";
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 18%, #fff6dc 50%, transparent 51%),
+    radial-gradient(1px 1px at 32% 8%, #fff6dc 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 58% 22%, #fff6dc 50%, transparent 51%),
+    radial-gradient(1px 1px at 76% 12%, #fff6dc 50%, transparent 51%),
+    radial-gradient(1px 1px at 90% 30%, #fff6dc 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 6% 42%, #fff6dc 50%, transparent 51%),
+    radial-gradient(1px 1px at 44% 38%, #fff6dc 50%, transparent 51%),
+    radial-gradient(1px 1px at 68% 48%, #fff6dc 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 22% 64%, #fff6dc 50%, transparent 51%),
+    radial-gradient(1px 1px at 84% 70%, #fff6dc 50%, transparent 51%);
+  opacity: .55;
+  animation: twinkle 6s ease-in-out infinite alternate;
+}
+@keyframes twinkle { to { opacity: .3; } }
+#app { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
+
+h1, h2, .bigword, .pen-title, .brand-word, .esc-name, .esc-title, .hero h1 { font-family: var(--display); font-weight: 400; letter-spacing: .2px; }
+h2 { font-size: 23px; }
+.bigword { text-shadow: 0 0 26px color-mix(in srgb, var(--accent) 45%, transparent); }
+
+/* ---------- בר עליון ---------- */
+.topbar {
+  border-bottom: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg2) 92%, transparent), color-mix(in srgb, var(--bg2) 55%, transparent));
+}
+.chip-player { background: var(--glass); border-color: var(--line); border-radius: 16px; backdrop-filter: blur(10px); }
+.btn-chaser { color: var(--ink); background: linear-gradient(180deg, #ffe08a, var(--gold)); box-shadow: 0 6px 20px -6px color-mix(in srgb, var(--gold) 70%, transparent), inset 0 1px 0 rgba(255,255,255,.6); }
+
+/* שרשרת נורות מתחת לניווט */
+.navrow { position: relative; padding: 10px 12px 18px; }
+.navrow::after {
+  content: "";
+  position: absolute; left: 8px; right: 8px; bottom: 2px; height: 14px; pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 30%, #ffb547 0 3px, rgba(255,181,71,.35) 4px, transparent 8px) 0 0 / 48px 14px repeat-x,
+    radial-gradient(circle at 50% 30%, #ff92ad 0 3px, rgba(255,146,173,.35) 4px, transparent 8px) 16px 0 / 48px 14px repeat-x,
+    radial-gradient(circle at 50% 30%, #72d8ff 0 3px, rgba(114,216,255,.35) 4px, transparent 8px) 32px 0 / 48px 14px repeat-x;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  mask: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  opacity: .9;
+}
+.navrow.hidden::after { display: none; }
+.brand {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: none; border: 0; color: var(--text); padding: 0; font: inherit;
+  text-shadow: none;
+}
+.brand-mark { width: 34px; height: 34px; border-radius: 10px; box-shadow: 0 4px 14px -4px rgba(0,0,0,.6), 0 0 0 1px var(--line); }
+.brand-word { font-size: 21px; color: var(--moon); text-shadow: 0 0 16px color-mix(in srgb, var(--moon) 35%, transparent); white-space: nowrap; }
+.navbtns { gap: 5px; }
+.iconbtn { background: var(--glass); border-color: var(--line); border-radius: 13px; backdrop-filter: blur(8px); padding: 7px 9px; }
+@media (max-width: 380px) { .brand-word { font-size: 17px; } .brand-mark { width: 28px; height: 28px; } .iconbtn { padding: 6px 7px; font-size: 14px; } }
+
+/* ---------- כרטיסים וכפתורים ---------- */
+.card {
+  background: var(--glass);
+  border-color: var(--line);
+  border-radius: var(--r);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 10px 30px -18px rgba(0,0,0,.8);
+}
+.card.glow { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 14px 40px -16px color-mix(in srgb, var(--accent) 45%, transparent), inset 0 1px 0 rgba(255,255,255,.06); }
+
+.btn { border-radius: 18px; background: var(--card2); border-color: var(--line); font-weight: 700; }
+.btn.primary {
+  color: var(--ink);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 70%, #fff), var(--accent) 55%, color-mix(in srgb, var(--accent) 85%, #000));
+  box-shadow: 0 10px 26px -10px color-mix(in srgb, var(--accent) 80%, transparent), inset 0 1px 0 rgba(255,255,255,.5);
+  font-weight: 900;
+}
+.btn.gold { color: var(--ink); background: linear-gradient(180deg, #ffe39a, var(--gold)); box-shadow: inset 0 1px 0 rgba(255,255,255,.55); }
+.btn.good { color: #052116; background: linear-gradient(180deg, #8af0c9, var(--good)); }
+.btn.bad { background: linear-gradient(180deg, #ff8a9c, var(--bad)); }
+.btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+.btn.huge { border-radius: 22px; }
+
+.seg { background: var(--glass); border-color: var(--line); border-radius: 18px; backdrop-filter: blur(10px); }
+.seg button { border-radius: 14px; }
+.seg button.on { color: var(--ink); background: var(--accent); box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
+
+.chip { background: var(--glass); border-color: var(--line); }
+.chip.on { color: var(--ink); background: var(--accent); }
+.pill.accent { color: var(--ink); }
+
+input[type="text"], textarea { background: rgba(10, 8, 30, .7); border-color: var(--line); border-radius: 16px; }
+
+.overlay-card { background: linear-gradient(180deg, var(--card2), var(--card)); border-color: var(--line); }
+.penalty .overlay-card { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 80%, transparent), 0 20px 60px -20px color-mix(in srgb, var(--accent) 60%, transparent); }
+.pen-title { font-size: 46px; }
+.pen-player { background: rgba(10, 8, 30, .45); }
+.toast { font-weight: 700; }
+
+/* ---------- פתיחה ---------- */
+.hero .logo { width: 116px; height: 116px; border-radius: 30px; box-shadow: 0 18px 50px -14px rgba(255, 181, 71, .45), 0 0 0 1px var(--line); }
+.hero h1 { font-size: 40px; color: var(--moon); text-shadow: 0 0 26px color-mix(in srgb, var(--moon) 35%, transparent); }
+
+/* ---------- בית ---------- */
+.section-label { font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: .3px; margin: 14px 2px 6px; }
+.heat-chips .chip { padding: 8px 12px; font-size: 14px; }
+.free-tools { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.free-tools .section-label { margin-bottom: 8px; }
+.surprise-btn { margin-bottom: 4px; background: var(--glass); }
+.cat-row { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; -webkit-mask: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
+.cat-row::-webkit-scrollbar { display: none; }
+.cat { flex: 0 0 auto; border: 1px solid var(--line); background: var(--glass); color: var(--muted); border-radius: 999px; padding: 8px 13px; font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.cat.on { color: var(--text); border-color: color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--accent) 18%, var(--card)); }
+
+.gcard {
+  --cat: var(--accent);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--cat) 10%, var(--card2)), var(--card) 70%);
+  border-color: var(--line);
+  border-radius: 20px;
+  padding: 14px 12px 12px;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+}
+.gcard.cat-talk  { --cat: #ff92ad; }
+.gcard.cat-speed { --cat: #ffb547; }
+.gcard.cat-brain { --cat: #b893ff; }
+.gcard.cat-touch { --cat: #72d8ff; }
+.gcard .em { width: 48px; height: 48px; display: grid; place-items: center; font-size: 28px; border-radius: 15px; background: color-mix(in srgb, var(--cat) 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cat) 35%, transparent); }
+.gcard .tt { font-weight: 900; font-size: 16.5px; }
+.gcard::after { background: color-mix(in srgb, var(--cat) 25%, transparent); }
+.gstar { position: absolute; top: 8px; left: 8px; z-index: 2; width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); font-size: 20px; line-height: 1; }
+.gstar.on { color: var(--gold); text-shadow: 0 0 10px color-mix(in srgb, var(--gold) 60%, transparent); }
+.gnew { position: absolute; top: 14px; left: 44px; font-size: 11px; font-weight: 900; color: var(--ink); background: var(--moon); border-radius: 999px; padding: 2px 7px; }
+
+.escape-card {
+  width: 100%; display: flex; align-items: center; gap: 12px; text-align: right;
+  font: inherit; color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  border-radius: 24px; padding: 14px;
+  background:
+    radial-gradient(80% 120% at 100% 0%, rgba(255, 212, 107, .22), transparent 60%),
+    linear-gradient(160deg, #2d2160, #17123a);
+  box-shadow: 0 16px 40px -20px rgba(255, 212, 107, .55), inset 0 1px 0 rgba(255,255,255,.08);
+  margin-bottom: 4px;
+}
+.escape-card:active { transform: scale(.985); }
+.esc-ic { flex: 0 0 auto; width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; font-size: 32px; background: rgba(255, 212, 107, .16); box-shadow: inset 0 0 0 1px rgba(255, 212, 107, .35); }
+.esc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.esc-kicker { font-size: 12px; font-weight: 900; color: var(--gold); letter-spacing: .4px; }
+.esc-name { font-size: 22px; color: var(--moon); }
+.esc-txt .progress { margin-top: 4px; height: 6px; }
+.esc-txt .progress > i { background: var(--gold); }
+.esc-go { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: var(--ink); font-size: 18px; }
+
+.stage { background: var(--glass); border-color: var(--line); border-radius: 20px; }
+.progress { background: rgba(10, 8, 30, .6); }
+.bed-card { background: linear-gradient(160deg, rgba(80, 20, 60, .55), var(--glass)); }
+
+/* ---------- מסך משחק ---------- */
+.ghead { border-bottom-color: var(--line); background: color-mix(in srgb, var(--bg2) 60%, transparent); }
+.ghead .tt { font-family: var(--display); font-weight: 400; font-size: 20px; }
+.fab-exit { background: rgba(26, 22, 64, .9); }
+.tbar { background: rgba(10, 8, 30, .6); border-color: var(--line); }
+.tbar-num { color: var(--ink); }
+.story-box { background: rgba(10, 8, 30, .5); border-color: var(--line); }
+
+/* ---------- חדר הבריחה ---------- */
+.esc-prog { display: flex; flex-direction: column; gap: 6px; }
+.esc-prog .progress > i { background: var(--gold); }
+.esc-title { font-size: 24px; color: var(--moon); text-align: center; }
+.esc-story { max-height: none; font-size: 18.5px; line-height: 1.65; }
+.esc-q { font-size: 19px; font-weight: 700; line-height: 1.5; text-align: center; }
+.esc-fork b { font-size: 18px; }
+.esc-code { display: flex; justify-content: center; gap: 10px; direction: ltr; margin: 4px 0; }
+.esc-digit { width: 52px; height: 62px; border-radius: 14px; display: grid; place-items: center; font-size: 30px; font-weight: 900; background: rgba(10, 8, 30, .6); border: 2px solid var(--line); font-variant-numeric: tabular-nums; }
+.esc-digit.on { border-color: var(--gold); color: var(--gold); }
+.esc-code.ok .esc-digit { border-color: var(--good); color: var(--good); box-shadow: 0 0 18px color-mix(in srgb, var(--good) 45%, transparent); }
+.esc-code.shake { animation: shake .4s; }
+@keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.esc-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: min(88vw, 340px); margin: 0 auto; direction: ltr; }
+.esc-key { min-height: 58px; font-size: 24px; font-weight: 900; }
+.esc-hint { text-align: center; color: var(--gold); font-weight: 700; }
+.esc-opt { min-height: 58px; }
+.esc-decide .btn { flex: 1; }

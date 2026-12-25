@@ -42,7 +42,7 @@ export default {
     ctx.addCleanup(() => {
       if (mic) {
         mic.stream.getTracks().forEach((t) => t.stop());
-        try { mic.ac.close(); } catch (e) { /* כבר סגור */ }
+        try { mic.ac.close(); } catch { /* כבר סגור */ }
       }
     });
 
@@ -55,7 +55,7 @@ export default {
         an.fftSize = 512;
         ac.createMediaStreamSource(stream).connect(an);
         mic = { ac, an, buf: new Uint8Array(an.fftSize), stream };
-      } catch (e) {
+      } catch {
         mic = null;
       }
     }

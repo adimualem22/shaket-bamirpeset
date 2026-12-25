@@ -1,5 +1,5 @@
 // 🔍 מה השתנה? — אחד מצלם את השולחן, השני מסתכל ומסתובב, הראשון משנה משהו אחד. מוצאים מה השתנה?
-import { h, clear, btn, buzz, HAPTIC, passPhone, makeTimer } from '../core/ui.js';
+import { h, clear, btn, buzz, HAPTIC, makeTimer } from '../core/ui.js';
 import { name, g } from '../core/gender.js';
 
 export const LOOK = 20; // שניות להסתכל לפני שמסתובבים
