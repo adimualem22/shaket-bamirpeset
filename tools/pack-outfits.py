@@ -1,7 +1,7 @@
 """לבושים של אותו אדם על רקע ירוק -> קובץ פרטי אחד (.photos.json) לטעינה בעורך הדמות, עם מסכות לצביעת בגד ושיער.
 python3 tools/pack-outfits.py <plan.json> <פלט.photos.json>
 plan: {"f":{"tall":1.68,"marks":{...},"face":[cx,cy,rx,ry],"hairY":800,"skip":[[[x,y],...]],"outfits":[
-  {"id":"summer","name":"שמלת קיץ","idle":"a.jpg","back":"b.jpg","dye":{"y":[600,2100],"lum":[60,256],"rb":0.36,"not":[[[x,y],...]]}}]}}
+  {"id":"summer","name":"שמלת קיץ","idle":"a.jpg","back":"b.jpg","backDye":{...},"dye":{"y":[600,2100],"lum":[60,256],"rb":0.36,"not":[[[x,y],...]]}}]}}
 המידות בפיקסלים של המקור. בלי dye = הבגד לא נצבע. הריפו ציבורי: תמונות, plan ופלט לא נכנסים אליו."""
 import base64, io, json, os, sys
 import cv2, numpy as np
@@ -14,6 +14,7 @@ def hair(im, P):
     L = cv2.GaussianBlur(LUM(im), (0, 0), 1.2); m = np.clip((92 - L) / 34, 0, 1); cx, cy, rx, ry = P['face']; H, W = L.shape; yy, xx = np.mgrid[:H, :W]
     m *= np.clip((((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 - 1) * 6, 0, 1); m[P['hairY']:] = 0; g = P.get('glasses')
     if g: m[g[1]:g[3], g[0]:g[2]] = 0
+    for c in P.get('cut', []): m[c[1]:c[3], c[0]:c[2]] = 0 # קפלי בד כהים שאינם שיער
     k = P.get('neck') # צל על הצוואר הוא לא שיער
     if k: m[k[1]:k[3], k[0]:k[2]] *= np.clip((40 - L[k[1]:k[3], k[0]:k[2]]) / 12, 0, 1)
     return m
@@ -31,15 +32,19 @@ out = {}
 for sex, P in plan.items():
     outs = []; src = {}; 
     for o in P['outfits']: src[o['id']] = cv2.imread(os.path.join(base, o['idle']))
+    B = {**P.get('back', {}), 'face': [0, 0, 1, 1], 'hairY': P.get('back', {}).get('hairY', P['hairY'])}; lit = [o for o in P['outfits'] if o.get('back') and not o.get('dark')] # מהגב: בלי פנים וכוס
+    bavg = np.mean([hair(cv2.imread(os.path.join(base, o['back'])).astype(np.float32), B) for o in lit], 0) if lit else None
     ok = [i for i, o in enumerate(P['outfits']) if not o.get('dark')]; avg = np.mean([hair(src[P['outfits'][i]['id']].astype(np.float32), P) for i in ok], 0); ppm = None
     for o in P['outfits']:
         poses = {}
         for pose in ('idle', 'back', 'win', 'sad', 'drunk'):
             if pose not in o: continue
-            im = src[o['id']] if pose == 'idle' else cv2.imread(os.path.join(base, o[pose])); rgba, a = key(im, P.get('shoes')); ys, xs = np.where(a > .5); y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max(); H, W = a.shape
-            if pose == 'idle': ppm = (y1 - y0) / P['tall']
-            f = im.astype(np.float32); hm = hair(f, P) if not o.get('dark') else hair(f, P) * np.clip((avg - .3) / .3, 0, 1); cm = cloth(f, o, P) * (1 - hm) if o.get('dye') else hm * 0
+            im = src[o['id']] if pose == 'idle' else cv2.imread(os.path.join(base, o[pose])); rgba, a = key(im, P.get('shoesBack' if pose == 'back' else 'shoes')); ys, xs = np.where(a > .5); y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max(); H, W = a.shape
+            if pose in ('idle', 'back'): ppm = (y1 - y0) / P['tall'] # בצעד הג'ימיני משנה מעט את המרחק, אז כל תמונה לפי הגובה שלה
+            Q, dy, av2 = (B, o.get('backDye'), bavg) if pose == 'back' else (P, o.get('dye'), avg)
+            f = im.astype(np.float32); hm = hair(f, Q) if not o.get('dark') else hair(f, Q) * np.clip((av2 - .3) / .3, 0, 1); cm = cloth(f, {'dye': dy}, Q) * (1 - hm) if dy else hm * 0
             x0, x1, y0, y1 = max(0, x0 - 8), min(W, x1 + 9), max(0, y0 - 8), min(H, y1 + 5); k = 1400 / (y1 - y0); fx = np.where(a[int(y1 - .1 * (y1 - y0)):y1, x0:x1] > .5)[1]
+            if pose == 'back': fx = np.median(np.where(a[int(y0 + .3 * (y1 - y0)):int(y0 + .6 * (y1 - y0)), x0:x1] > .5)[1]).reshape(1) # מרכז הגוף, כי רגל אחת מקדימה
             c = cv2.cvtColor(rgba[y0:y1, x0:x1], cv2.COLOR_BGRA2RGBA).astype(np.float32); al = c[..., 3:] / 255; q = lambda z: cv2.resize(z, None, fx=k, fy=k, interpolation=cv2.INTER_AREA); A = q(al[..., 0]); C = q(c[..., :3] * al) / np.maximum(A, 1e-3)[..., None]
             w = (A > .8).astype(np.float32); near = cv2.GaussianBlur(C * w[..., None], (0, 0), 5) / np.maximum(cv2.GaussianBlur(w, (0, 0), 5), 1e-4)[..., None]; C = np.where((A < .05)[..., None], near, C)
             M = np.dstack([q(cm[y0:y1, x0:x1]), q(hm[y0:y1, x0:x1]), A * 0]); lin = lambda z: (z / 255) ** 2.2; Y = (lin(C) * [.2126, .7152, .0722]).sum(-1); ref = [float((Y * M[..., i] * A).sum() / max((M[..., i] * A).sum(), 1e-3)) for i in (0, 1)]
