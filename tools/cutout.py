@@ -2,7 +2,7 @@
 # python3 tools/cutout.py <תמונה> <m|f> <idle|back|win|sad|drunk>   (צריך opencv, numpy, pillow)
 # גודל האדם נקבע לפי מה שנרשם ב־models/ph/index.json: m = גובה הדמות במטרים, p = פיקסלים למטר במקור
 import sys, cv2, numpy as np
-def key(im):
+def key(im, shoes=None):
     im=im.astype(np.float32); H,W=im.shape[:2]
     b,g,r=cv2.split(im); mx=np.maximum(r,b)
     q=(g-mx)/np.maximum(g,12)
@@ -27,6 +27,8 @@ def key(im):
     # חלק לבן או מבריק שהירוק משתקף בו: רחוק מהרקע האמיתי = גוף מלא
     tb=((k>.72)&(g-mx>16)).astype(np.uint8); tb=cv2.morphologyEx(tb,cv2.MORPH_OPEN,np.ones((7,7))); far=cv2.distanceTransform(1-tb,cv2.DIST_L2,5)
     a=np.maximum(a,np.clip((far-7)/5,0,1)*(cv2.boxFilter(a,-1,(41,41))>.5))
+    # נעליים מבריקות שהירוק משתקף בהן: כהה בהרבה מהרצפה = נעל
+    if shoes: L=im@np.float32([.114,.587,.299]); LB=B@np.float32([.114,.587,.299]); s_=np.clip((.66-cv2.GaussianBlur(L,(0,0),1.5)/LB)/.1,0,1); s_=cv2.morphologyEx(s_,cv2.MORPH_CLOSE,np.ones((shoes[1],)*2)); s_[:shoes[0]]=0; a=np.maximum(a,s_); far=np.where(s_>.5,30,far).astype(np.float32)
     # רק הגוף הגדול ומה שמחובר אליו
     n,l,st,_=cv2.connectedComponentsWithStats((a>.25).astype(np.uint8)); big=1+np.argmax(st[1:,4]); keep=cv2.dilate((l==big).astype(np.uint8),np.ones((5,5))); a*=keep
     # צבע בקצוות: נמשך מבפנים, כדי שלא יישאר קו ירוק

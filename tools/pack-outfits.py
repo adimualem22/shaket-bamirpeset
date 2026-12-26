@@ -20,6 +20,8 @@ def hair(im, P):
 def cloth(im, o, P):
     d = o['dye']; s = cv2.bilateralFilter(im.astype(np.uint8), 7, 24, 5).astype(np.float32); L = LUM(s); rb = s[..., 2] - s[..., 0]; lo, hi = d.get('lum', [34, 256])
     m = np.clip((L - lo) / 14, 0, 1) * (L < hi) * np.clip((d.get('rb', .36) - rb / np.maximum(s[..., 2], 20)) / .06, 0, 1) * np.clip((rb + 45) / 15, 0, 1); m[:d['y'][0]] = 0; m[d['y'][1]:] = 0
+    # צל צהוב ליד הכוס הוא עדיין בד
+    for x0, y0, x1, y1 in P.get('loose', []): m[y0:y1, x0:x1] = np.clip((L[y0:y1, x0:x1] - lo) / 14, 0, 1)
     cut = np.zeros(m.shape, np.uint8)
     for p in P.get('skip', []) + d.get('not', []): cv2.fillPoly(cut, [np.array(p, np.int32)], 1) # מצולעים שלא צובעים: כוס, חולצה פנימית, ז'קט
     m[cut > 0] = 0
@@ -34,7 +36,7 @@ for sex, P in plan.items():
         poses = {}
         for pose in ('idle', 'back', 'win', 'sad', 'drunk'):
             if pose not in o: continue
-            im = src[o['id']] if pose == 'idle' else cv2.imread(os.path.join(base, o[pose])); rgba, a = key(im); ys, xs = np.where(a > .5); y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max(); H, W = a.shape
+            im = src[o['id']] if pose == 'idle' else cv2.imread(os.path.join(base, o[pose])); rgba, a = key(im, P.get('shoes')); ys, xs = np.where(a > .5); y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max(); H, W = a.shape
             if pose == 'idle': ppm = (y1 - y0) / P['tall']
             f = im.astype(np.float32); hm = hair(f, P) if not o.get('dark') else hair(f, P) * np.clip((avg - .3) / .3, 0, 1); cm = cloth(f, o, P) * (1 - hm) if o.get('dye') else hm * 0
             x0, x1, y0, y1 = max(0, x0 - 8), min(W, x1 + 9), max(0, y0 - 8), min(H, y1 + 5); k = 1400 / (y1 - y0); fx = np.where(a[int(y1 - .1 * (y1 - y0)):y1, x0:x1] > .5)[1]
