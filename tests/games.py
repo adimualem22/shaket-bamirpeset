@@ -1,4 +1,4 @@
-"""משחק 19 משחקים מההתחלה עד הסוף, במגע אמיתי (CDP), ובודק את החוקים.
+"""משחק 20 משחקים מההתחלה עד הסוף, במגע אמיתי (CDP), ובודק את החוקים.
 הרצה: python3 tests/games.py [--shots DIR] [--small] [שמות משחקים]"""
 import functools, http.server, json, os, socketserver, sys, threading, time
 from playwright.sync_api import sync_playwright
@@ -299,8 +299,34 @@ def tug(g):
         t = drank(g); check('חבל: מי שהקיש מנצח', 'נמשכת' in t) if k == 0 else None
     finished(g, 'משיכת חבל')
 
+def bottle(g):
+    u = g.evaluate("""import('./js/games/bottle.js').then(m=>{const c=Array(12).fill(0);let last=null,edge=0,rep=0;const n=60000;for(let i=0;i<n;i++){const d=m.stopAngle(last);const s=m.sectorAt(d);if(s===last)rep++;const off=Math.abs((((d%30)+45)%30)-15);if(off>11.01)edge++;c[s]++;last=s}
+      const half=m.WHEEL.every((w,i)=>!('p' in w)||(w.p===0)===(i*30>90&&i*30<270));const cnt=k=>m.WHEEL.filter(w=>w.k===k).length;return {min:Math.min(...c)/n*12,max:Math.max(...c)/n*12,edge,rep,half,k:['turn','shot','all','none','kiss'].map(cnt)}})""")
+    check('בקבוק: כל הגזרות באותו סיכוי, בלי קו גבול ובלי חזרה', u['min'] > .93 and u['max'] < 1.07 and not u['edge'] and not u['rep'], u); check('בקבוק: התור של כל אחד בצד שלו, וכל הקטגוריות קיימות', u['half'] and u['k'] == [6, 2, 1, 1, 2], u['k'])
+    start(g, 'bottle', 'מתחילים 🍾'); seen = {}; bad = []
+    for i in range(10):
+        g.wait_for_selector('.bw-disc', timeout=9000); g.wait_for_timeout(150)
+        if i == 0: shot(g, 'bottle-1'); overflow(g, 'בקבוק'); check('בקבוק: כפתורי היציאה לא מסתירים את הגלגל', g.evaluate("()=>{const c=document.querySelector('.bw-disc').getBoundingClientRect();const R=c.width/2;return [...document.querySelectorAll('.fab-exit')].filter(b=>b.offsetWidth).every(b=>{const q=b.getBoundingClientRect();const x=Math.max(q.left,Math.min(c.x+R,q.right)),y=Math.max(q.top,Math.min(c.y+R,q.bottom));return Math.hypot(x-c.x-R,y-c.y-R)>=R-1})}"))
+        # פעם בלחיצה, פעם בהחלקה
+        r = g.evaluate("()=>{const r=document.querySelector('.bw-disc').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}")
+        if i < 6: want = [3, 9, 5, 1, 7, 4][i]; g.evaluate("w=>{const q=[(w+.5)/12,.2+Math.random()*.6];const o=Math.random;let n=0;Math.random=()=>n<2?q[n++]:(Math.random=o,o())}", want)  # מכוונים כדי לעבור בכל הקטגוריות
+        if i % 2: touch(g, 'touchStart', [(0, *r)]); touch(g, 'touchMove', [(0, r[0] + 60, r[1] - 40)]); touch(g, 'touchEnd', [])
+        else: g.touchscreen.tap(*r)
+        g.wait_for_selector('.bw-sec.hit', timeout=12000)
+        # איפה הפקק באמת על המסך, ומה מסומן שם
+        z = g.evaluate("""()=>{const c=document.querySelector('.bw-disc').getBoundingClientRect();const k=document.querySelector('.bw-cork').getBoundingClientRect();const dx=k.x+k.width/2-c.x-c.width/2,dy=k.y+k.height/2-c.y-c.height/2;const deg=(Math.atan2(dx,-dy)*180/Math.PI+360)%360;const x=c.x+c.width/2+dx*1.75,y=c.y+c.height/2+dy*1.75;let el=null;document.querySelectorAll('.bw-sec path').forEach(p=>{const m=p.getScreenCTM().inverse();const q=new DOMPoint(x,y).matrixTransform(m);if(p.isPointInFill(q))el=p.parentNode.dataset.i});return {deg,under:+el,hit:+document.querySelector('.bw-sec.hit').dataset.i,say:document.querySelector('.bw-hit').textContent}}"""); k = g.evaluate("i=>import('./js/games/bottle.js').then(m=>m.WHEEL[i].k)", z['hit']); seen[k] = seen.get(k, 0) + 1
+        if z['under'] != z['hit']: bad.append(z)
+        shot(g, f'bottle-{k}'); g.wait_for_timeout(1500)
+        if k in ('all', 'shot'): t = drank(g); w = g.evaluate("i=>import('./js/games/bottle.js').then(m=>m.WHEEL[i].p)", z['hit']); check(f"בקבוק: {z['say']}", t.count("🥃 1") >= (2 if k == 'all' else 1) and ('פטור' in t) == (k == 'shot'), t.replace('\n', ' ')[:110])
+        elif k == 'none': s0 = g.evaluate("JSON.stringify(__shaketDebug.state.stats)"); shot(g, 'bottle-none2'); tap(g, 'לסיבוב הבא'); check('בקבוק: אף אחד לא שותה', g.evaluate("JSON.stringify(__shaketDebug.state.stats)") == s0 and not g.locator('.overlay:not(.closing)').count())
+        elif k == 'kiss': t = g.locator('.vq').inner_text(); check('בקבוק: נשיקה, בלי צוואר', 'צוואר' not in t and ('נשיק' in t), t); shot(g, 'bottle-kiss2'); tap(g, 'התנשקנו 💋')
+        else: tap(g, '💬 אמת' if i % 2 else '🎯 משימה'); g.wait_for_timeout(120); t0 = g.locator('.vq').inner_text(); check('בקבוק: אמת או משימה', len(t0) > 8) if seen[k] == 1 else None; g.locator('.groot .primary.huge').tap()
+        g.wait_for_timeout(300)
+    check('בקבוק: הפקק תמיד על התוצאה (10 סיבובים)', not bad, bad); check('בקבוק: עברנו בכל הקטגוריות', len(seen) == 5, seen)
+    tap(g, 'לתוצאה 🥃'); finished(g, 'סובב את הבקבוק')
+
 if SMALL: VP = (360, 640)
-ALL = dict(brim=brim, poison=poison, horses=horses, roulette=roulette, mines=mines, wire=wire, hotcold=hotcold, scale=scale, backdraw=backdraw, auction=auction, catmouse=catmouse, blindmaze=blindmaze, fishing=fishing, tray=tray, penalty=penalty, halves=halves, highlow=highlow, hockey=hockey, tug=tug)
+ALL = dict(brim=brim, poison=poison, horses=horses, roulette=roulette, mines=mines, wire=wire, hotcold=hotcold, scale=scale, backdraw=backdraw, auction=auction, catmouse=catmouse, blindmaze=blindmaze, fishing=fishing, tray=tray, penalty=penalty, halves=halves, highlow=highlow, hockey=hockey, tug=tug, bottle=bottle)
 with sync_playwright() as pw:
     for n in av or ALL:
         b, g = boot(pw, GL if n == 'hotcold' else NOGL)

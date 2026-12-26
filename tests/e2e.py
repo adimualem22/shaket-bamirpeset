@@ -126,15 +126,9 @@ with sync_playwright() as pw:
     g.wait_for_timeout(400); audit(g, 'מפה אחרי מחיקת משחקים'); g.locator('.hud-play .primary').tap(); g.wait_for_timeout(300); check('משחק שנמחק מוחלף', g.evaluate('__shaketDebug.view') == 'game'); check('ההתקדמות מהגרסה הישנה נשמרת', g.evaluate('__shaketDebug.state.journey.rounds') == 1); check('בלי שגיאות (שדרוג)', not g.errs, g.errs or '')
     # כל שלב במסע מפנה רק למשחקים קיימים
     bad = g.evaluate("Promise.all([import('./js/games/index.js'),import('./js/data/journey.js')]).then(([a,b])=>b.STAGES.flatMap(s=>s.games).filter(x=>!a.byId[x]))"); check('המסע מפנה רק למשחקים קיימים', not bad, bad or '')
-    # בקבוק: משחק שלם, ובלי תגיות שלא מולאו
-    g.evaluate("__shaketDebug.go('home');__shaketDebug.startGame('bottle')"); g.get_by_text('מתחילים 🍾').tap(); raw = []
-    for i in range(6):
-        g.wait_for_selector('.split-center'); g.locator('.split-center').dispatch_event('pointerdown'); g.get_by_text('💬 אמת' if i % 2 else '🎯 משימה').tap(timeout=9000); g.wait_for_timeout(150); t = g.locator('.vq').inner_text(); raw.append(t)
-        if i == 0: audit(g, 'משימת בקבוק'); shot(g, 'bottle'); g.get_by_text('להחליף').tap(); g.wait_for_timeout(150); check('החלפת משימה', g.locator('.vq').inner_text() != t)
-        if i == 1: g.get_by_text('🐔').tap(); g.wait_for_timeout(400); g.get_by_text('שתינו! המשך').tap()
-        else: g.locator('.groot .primary.huge').tap()
-        g.wait_for_timeout(350)
-    check('בקבוק: טקסטים מלאים ולא חוזרים', len(set(raw)) == 6 and not any(c in ''.join(raw) for c in '[]|{}'), raw); g.get_by_text('לתוצאה').tap(); g.wait_for_timeout(400); check('בקבוק הסתיים', g.locator('.overlay').count() == 1)
+    # בקבוק: כל הטקסטים מתמלאים (המשחק השלם נבדק ב־games.py)
+    raw = g.evaluate("Promise.all([import('./js/data/bottle.js'),import('./js/core/bedroom.js')]).then(([d,b])=>d.default.flatMap(x=>[0,1].map(p=>b.voucherFill(x.t,p))))"); check('בקבוק: טקסטים מלאים', not [t for t in raw if any(c in t for c in '[]|{}')], len(raw))
+    g.evaluate("__shaketDebug.go('home');__shaketDebug.startGame('bottle')"); g.get_by_text('מתחילים 🍾').tap(); g.wait_for_selector('.bw-disc'); audit(g, 'גלגל הבקבוק'); shot(g, 'bottle')
     g.evaluate("document.querySelectorAll('.overlay').forEach(o=>o.remove());__shaketDebug.ctx.busy=false"); b.close()
     b, g = page(pw, BASE); g.evaluate("__shaketDebug.startGame('drawing')"); g.get_by_text('🎨 מתחילים').tap(); g.wait_for_timeout(300); g.locator('.pass .btn.primary').tap(); g.wait_for_timeout(300); check('ציור: שתי מילים לבחירה', g.locator('.groot .primary.huge').count() == 2); shot(g, 'draw'); g.locator('.groot .primary.huge').first.tap(); g.wait_for_timeout(300); check('ציור מתחיל', g.locator('canvas:not(.c3d)').count() == 1); check('בלי שגיאות (ציור)', not g.errs, g.errs or ''); b.close()
 
