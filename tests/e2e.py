@@ -99,6 +99,19 @@ with sync_playwright() as pw:
     g.get_by_role('button', name='הולכים למיטה').tap(); g.wait_for_timeout(700); t0 = g.evaluate('__shaketDebug.d3.W.cine.t'); g.locator('.door3d').tap(); g.wait_for_selector('.door3d', state='detached', timeout=8000); t1 = g.evaluate('__shaketDebug.d3.W.cine.t'); check('נגיעה מדלגת על הדלת', t1 < 3.4, f'{t0:.1f}->{t1:.1f}'); audit(g, 'חדר שינה אחרי דילוג'); check('הנגיעה לא עברה לכפתור שמתחת', g.get_by_text('עושים הסכם מיטה').count() == 1)
     check('בלי שגיאות (מסע)', not g.errs, g.errs or ''); b.close()
 
+    # התמונות של השחקנים: נטענות מקובץ, נשמרות בטלפון, קובץ שגוי לא פוגע, ואפשר למחוק
+    import base64, tempfile
+    b, g = page(pw, BASE); sent = []; g.on('request', lambda r: sent.append(r.method) if r.method != 'GET' else None); png = lambda s: 'data:image/webp;base64,' + base64.b64encode(open(os.path.join(ROOT, f'models/ph/{s}_idle.webp'), 'rb').read()).decode()
+    pk = {'kind': 'shaket-photos', 'v': 1, 'people': {s: {'tall': 1.7, 'marks': {'Neck': [0, 1.4]}, 'poses': {p: {'w': .5, 'h': 1.71, 'ax': .5, 'img': png(s)} for p in ('idle', 'back')}} for s in 'mf'}}
+    tmp = tempfile.mkdtemp(); good, wrong = os.path.join(tmp, 'a.photos.json'), os.path.join(tmp, 'b.json'); json.dump(pk, open(good, 'w')); open(wrong, 'w').write('{"x":1}')
+    own = lambda: g.evaluate("__shaketDebug.d3.W.players.map(p=>p.set0&&p.set0.tall)"); g.locator('.pc-edit').first.tap(); g.get_by_text('טעינת התמונות שלנו').wait_for(); audit(g, 'עורך תמונות')
+    g.locator('input[type=file]').set_input_files(wrong); g.wait_for_timeout(500); check('קובץ שגוי: הודעה, והדמויות נשארות', 'לא קובץ' in g.locator('.toast').inner_text() and own() == [1.8, 1.72], own())
+    g.locator('input[type=file]').set_input_files(good); g.get_by_text('החלפת התמונות שלנו').wait_for(); g.wait_for_timeout(600); check('התמונות שלנו על שתי הדמויות', own() == [1.7, 1.7], own()); shot(g, 'ours'); audit(g, 'עורך עם התמונות שלנו')
+    g.reload(); g.wait_for_function("window.__shaketDebug && __shaketDebug.d3.status == 'ready'", timeout=60000); g.wait_for_timeout(600); check('התמונות נשמרות אחרי סגירה', own() == [1.7, 1.7], own())
+    g.evaluate("__shaketDebug.d3.W.players.forEach(p=>{p.set('walk');p.update(.02)})"); check('הליכה עם תמונת הגב', g.evaluate("__shaketDebug.d3.W.players.every(p=>p.pose=='back')"))
+    g.locator('.pc-edit').first.tap(); g.get_by_text('חזרה לדמויות של המשחק').tap(); g.get_by_text('כן, למחוק').tap(); g.get_by_text('טעינת התמונות שלנו').wait_for(); g.wait_for_timeout(600); check('מחיקה מחזירה את הדמויות של המשחק', own() == [1.8, 1.72], own())
+    check('שום תמונה לא נשלחת החוצה', not sent, sent); check('בלי שגיאות (תמונות)', not [e for e in g.errs if 'ours' not in e], g.errs or ''); b.close()
+
     # כפתור חזור של הטלפון וכפתור דלג
     b, g = page(pw, BASE); view = lambda: g.evaluate('__shaketDebug.view'); gid = lambda: g.evaluate('__shaketDebug.ctx && __shaketDebug.ctx.id')
     back = lambda: (g.evaluate('history.back()'), g.wait_for_timeout(450))

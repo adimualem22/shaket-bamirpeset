@@ -4,6 +4,7 @@ const ASSETS = [
   './',
   './css/styles.css',
   './js/w3/photo.js',
+  './js/core/ours.js',
   './models/ph/index.json',
   './models/ph/m_idle.webp',
   './models/ph/f_idle.webp',

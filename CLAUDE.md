@@ -41,6 +41,7 @@
 ## דמויות מצולמות (ברירת המחדל, `js/w3/photo.js`)
 - תמונות מג'מיני של אנשים בדויים, על רקע ירוק: `python3 tools/cutout.py <תמונה> <m|f> <idle|back|win|sad|drunk>` חותך ושומר ב־`models/ph`. תנוחה חסרה מוחלפת ב־`idle`. קובץ חדש נכנס גם ל־`ASSETS`.
 - `PhotoPerson` חייב להחזיק את אותו ממשק כמו `Person`. בעורך עוברים לתלת־ממד (`av.photo === false`) כדי לבחור שיער ובגדים.
+- **התמונות האמיתיות של הזוג פרטיות.** הריפו והאתר ציבוריים: לא לעשות להן commit, לא לשים ב־`models/`. `tools/pack-ours.py` חותך את הרקע (מודל isnet מ־rembg) ויוצר קובץ `.photos.json` אחד, שנטען בעורך הדמות ונשמר ב־IndexedDB של הטלפון (`js/core/ours.js`).
 
 ## כללי תלת־ממד
 - קנבס WebGL **אחד** שעובר בין מסכים: `mount(host, 'map'|'duo'|'solo'|'door', opts)`.

@@ -1,6 +1,7 @@
 // דמות מצולמת: תמונות שקופות (models/ph) על משטח שתמיד פונה למצלמה, עם נשימה, נדנוד וצעדים.
 // אותו ממשק כמו Person, כך שהעולם לא יודע מי משתיהן עומדת על המפה. תנוחה שחסרה מוחלפת בעמידה.
 import * as T from '../vendor/three.js';
+import { getOurs, rev } from '../core/ours.js';
 
 const URL0 = new URL('../../models/ph/', import.meta.url);
 let idx = null;
@@ -12,16 +13,21 @@ const MARK = {
 };
 const TALL = { m: 1.8, f: 1.72 };
 
+// תמונות של השחקנים עצמם (ours.js) קודמות לדמויות שבאות עם המשחק
+let sets = {}; let setRev = -1;
 export async function loadPhotos(sex) {
   if (!idx) idx = await (await fetch(new URL('index.json', URL0))).json();
+  const ours = await getOurs();
+  if (setRev !== rev) { setRev = rev; texs.clear(); wait.clear(); sets = {}; ['m', 'f'].forEach((x) => { const o = ours?.[x]; sets[x] = o ? { tall: o.tall, marks: { ...MARK[x], ...o.marks }, poses: o.poses } : { tall: TALL[x], marks: MARK[x], poses: idx[x] }; }); }
   await photo(sex, 'idle');
-  Object.keys(idx[sex]).forEach((p) => photo(sex, p).catch(() => {})); // השאר ברקע
+  Object.keys(sets[sex].poses).forEach((p) => photo(sex, p).catch(() => {})); // השאר ברקע
 }
+export const photosReady = (sex) => setRev === rev && texs.has(`${sex}_idle`);
 function photo(sex, pose) {
-  const k = `${sex}_${pose}`;
+  const k = `${sex}_${pose}`; const r0 = setRev;
   if (texs.has(k)) return Promise.resolve(texs.get(k));
-  if (!wait.has(k)) wait.set(k, new Promise((ok, no) => { const im = new Image(); im.onload = () => { const t = new T.CanvasTexture(im); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; texs.set(k, t); ok(t); }; im.onerror = () => no(new Error(k)); im.src = new URL(`${k}.webp`, URL0).href; }).finally(() => wait.delete(k)));
-  return wait.get(k);
+  if (!wait.has(k)) wait.set(k, new Promise((ok, no) => { const im = new Image(); im.onload = () => { const t = new T.CanvasTexture(im); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; if (r0 === setRev) texs.set(k, t); ok(t); }; im.onerror = () => no(new Error(k)); im.src = sets[sex].poses[pose].img || new URL(`${k}.webp`, URL0).href; }));
+  const w = wait.get(k); w.catch(() => { if (wait.get(k) === w) wait.delete(k); }); return w;
 }
 
 const VERT = `uniform vec2 size; uniform float ax, flip, sway, lean, breath, lift, squash; varying vec2 vUv; varying float vH;
@@ -48,10 +54,15 @@ export class PhotoPerson {
     Object.entries({ size: new T.Vector2(1, 1), ax: 0.5, flip: 1, sway: 0, lean: 0, breath: 0, lift: 0, squash: 1, map: null, tint: new T.Color(0.95, 0.9, 0.94) }).forEach(([k, value]) => { this.u[k] = { value }; });
     this.mesh = new T.Mesh(new T.PlaneGeometry(1, 1, 6, 24), new T.ShaderMaterial({ uniforms: this.u, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: T.DoubleSide }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; this.shade = blob(); this.root.add(this.shade, this.mesh);
-    this.mode = 'idle'; this.modeT = 0; this.t = seed * 3.7; this.speed = 0; this.holdGlass = true; this.lookX = this.lookY = 0; this.eyeY = TALL[sex] * 0.925;
+    this.mode = 'idle'; this.modeT = 0; this.t = seed * 3.7; this.speed = 0; this.holdGlass = true; this.lookX = this.lookY = 0; this.eyeY = 1.6;
+    if (photosReady(sex)) this.ready(); else { this.mesh.visible = false; this.pending = loadPhotos(sex).then(() => { this.ready(); return true; }).catch(() => false); }
+  }
+
+  ready() {
+    const q = this.set0 = sets[this.sex]; this.eyeY = q.marks['Eye.L'][1]; this.mesh.visible = true;
     // נקודות גוף במקום שלד
-    this.by = {}; this.bones = {}; Object.entries(MARK[sex]).forEach(([n, [x, y]]) => { this.by[n] = n; this.bones[n] = { getWorldPosition: (v) => this.root.getWorldPosition(v).add(new T.Vector3(x, y, 0)) }; });
-    if (texs.has(`${sex}_idle`)) this.show('idle'); else { this.mesh.visible = false; this.pending = loadPhotos(sex).then(() => { this.mesh.visible = true; this.show('idle'); return true; }).catch(() => false); }
+    this.by = {}; this.bones = {}; Object.entries(q.marks).forEach(([n, [x, y]]) => { this.by[n] = n; this.bones[n] = { getWorldPosition: (v) => this.root.getWorldPosition(v).add(new T.Vector3(x, y, 0)) }; });
+    this.show('idle');
   }
 
   dress(av, drunk = this.drunk) { this.drunk = drunk; return Promise.resolve(true); }
@@ -59,9 +70,9 @@ export class PhotoPerson {
   set(mode) { if (this.mode !== mode) { this.mode = mode; this.modeT = 0; } }
 
   show(want) {
-    if (!idx || !texs.has(`${this.sex}_idle`)) return;
-    const pose = idx[this.sex][want] && texs.has(`${this.sex}_${want}`) ? want : 'idle'; if (pose === this.pose) return; this.pose = pose;
-    const m = idx[this.sex][pose]; this.u.map.value = texs.get(`${this.sex}_${pose}`); this.u.size.value.set(m.w, m.h); this.u.ax.value = m.ax; this.u.flip.value = 1; this.pop = 1;
+    if (!this.set0 || !photosReady(this.sex)) return;
+    const pose = this.set0.poses[want] && texs.has(`${this.sex}_${want}`) ? want : 'idle'; if (pose === this.pose) return; this.pose = pose;
+    const m = this.set0.poses[pose]; this.u.map.value = texs.get(`${this.sex}_${pose}`); this.u.size.value.set(m.w, m.h); this.u.ax.value = m.ax; this.u.flip.value = 1; this.pop = 1;
   }
 
   update(dt) {
@@ -80,7 +91,7 @@ export class PhotoPerson {
   // נקודה על הגוף: רק איפה שהתמונה לא שקופה
   raycast(ray) {
     if (!this.pose) return null; const o = this.root.getWorldPosition(new T.Vector3()); const r = ray.ray; const k = (o.z - r.origin.z) / r.direction.z; if (!(k > 0)) return null;
-    const p = r.origin.clone().addScaledVector(r.direction, k); const m = idx[this.sex][this.pose]; const x = (p.x - o.x) / m.w + m.ax; const y = 1 - (p.y - o.y) / m.h; if (x < 0 || x > 1 || y < 0 || y > 1) return null;
+    const p = r.origin.clone().addScaledVector(r.direction, k); const m = this.set0.poses[this.pose]; const x = (p.x - o.x) / m.w + m.ax; const y = 1 - (p.y - o.y) / m.h; if (x < 0 || x > 1 || y < 0 || y > 1) return null;
     if (this.aPose !== this.pose) { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(this.u.map.value.image, 0, 0, 128, 256); this.alpha = g.getImageData(0, 0, 128, 256).data; this.aPose = this.pose; }
     return this.alpha[(Math.min(255, Math.floor(y * 256)) * 128 + Math.min(127, Math.floor(x * 128))) * 4 + 3] > 90 ? { point: p, distance: k } : null;
   }

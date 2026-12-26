@@ -4,6 +4,7 @@ import { state } from './store.js';
 import { getAv, drunkOf } from './avatar.js';
 import { STAGES } from '../data/journey.js';
 import { h } from './ui.js';
+import { rev } from './ours.js';
 
 let W = null; // World
 let canvas = null;
@@ -13,7 +14,7 @@ let cur = null; // {host, mode, opts}
 let raf = 0;
 let last = 0;
 
-const people = () => [0, 1].map((p) => ({ sex: state.players[p].g === 'f' ? 'f' : 'm', av: getAv(p), drunk: drunkOf(p), photo: getAv(p).photo !== false }));
+const people = () => [0, 1].map((p) => ({ sex: state.players[p].g === 'f' ? 'f' : 'm', av: getAv(p), drunk: drunkOf(p), photo: getAv(p).photo !== false, rev }));
 
 export const ready = () => status === 'ready';
 export const failed = () => status === 'failed';
