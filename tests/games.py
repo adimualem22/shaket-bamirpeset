@@ -1,4 +1,4 @@
-"""משחק כל אחד משמונת המשחקים החדשים מההתחלה עד הסוף, במגע אמיתי (CDP), ובודק את החוקים.
+"""משחק 19 משחקים מההתחלה עד הסוף, במגע אמיתי (CDP), ובודק את החוקים.
 הרצה: python3 tests/games.py [--shots DIR] [--small] [שמות משחקים]"""
 import functools, http.server, json, os, socketserver, sys, threading, time
 from playwright.sync_api import sync_playwright
@@ -144,8 +144,163 @@ def hotcold(g, tag=''):
             check(f'חם־קר{tag}: שישה ניסיונות ונגמר', 'לא מצאת' in g.locator('.hc-meter b').inner_text()); g.locator('.groot .btn.primary').tap(); drank(g)
     finished(g, 'חם־קר' + tag)
 
+# ---------- 12 המשחקים של גרסה 4.1 ----------
+def nxt(g, label): tap(g, label); g.wait_for_timeout(200)
+def scale(g):
+    u = g.evaluate("import('./js/games/scale.js').then(m=>[0,8,15,40].map(d=>{const r=m.scaleResult(d);return [r.pts,r.guess,r.guide]}))"); check('סקאלה: רחוק יותר = שותים יותר', u == [[4, 0, 0], [3, 1, 0], [2, 2, 0], [0, 3, 2]], u)
+    start(g, 'scale', 'מתחילים 🎯')
+    for k in range(4):
+        ready(g); 
+        if k == 0: shot(g, 'scale-1'); overflow(g, 'סקאלה')
+        check('סקאלה: הנקודה מוצגת רק לנותן הרמז', g.locator('.scale-dial path[fill="#ffd46b"]').count() == 1) if k == 0 else None
+        T = D(g, '.target'); tap(g, 'אמרתי את הרמז'); g.wait_for_timeout(200); hid = g.locator('.scale-dial path[fill="#ffd46b"]').count() == 0; check('סקאלה: הנקודה מוסתרת מהמנחש', hid) if k == 0 else None
+        want = T if k in (0, 2) else (T + 45) % 100; r = g.evaluate("()=>{const r=document.querySelector('.scale-dial').getBoundingClientRect();return [r.x,r.y,r.width,r.height]}"); import math; a = want / 100 * math.pi
+        x = r[0] + (150 + 100 * math.cos(a)) / 300 * r[2]; y = r[1] + (150 - 100 * math.sin(a)) / 172 * r[3]; touch(g, 'touchStart', [(0, 206, r[1] + r[3] * .5)]); touch(g, 'touchMove', [(0, x, y)]); touch(g, 'touchEnd', []); g.wait_for_timeout(100); tap(g, 'נעולים על זה'); g.wait_for_timeout(400)
+        if k == 0: shot(g, 'scale-2'); check('סקאלה: כיוון מדויק = 4 נקודות', '4 נקודות' in g.locator('.groot').inner_text(), g.locator('.groot h2').first.inner_text())
+        if k in (1, 3): t = drank(g); check('סקאלה: פספוס גדול משקה את שניהם', 'גם הרמז' in t) if k == 1 else None
+        else: g.wait_for_timeout(1900)
+        if k < 3: nxt(g, 'ממשיכים 🎯')
+    finished(g, 'הסקאלה')
+def backdraw(g):
+    bad = g.evaluate("""Promise.all([import('./js/games/backdraw.js'),import('./js/data/backdraw.js')]).then(([m,d])=>{let b=[];const dr=(k,it)=>it[Math.floor(Math.random()*it.length)];for(let i=0;i<900;i++){const q=m.options(i%6,dr);const key=q.o.map(x=>x.word||x.k);if(new Set(key).size!==4||q.a<0||q.a>3)b.push(key);if(i%6===2&&new Set(q.o.map(x=>x.fam)).size!==1)b.push('fam');if(i%6===0&&new Set(q.o.map(x=>x.fam)).size!==4)b.push('mix')}d.WORDS.forEach(w=>{if(w.w.length!==4||new Set(w.w).size!==4)b.push(w.w.join())});return b})"""); check('ציור על הגב: תמיד ארבע אפשרויות שונות', not bad, bad[:3])
+    start(g, 'backdraw', 'להסתובב ✍️')
+    for k in range(6):
+        ready(g); shot(g, f'backdraw-{k}') if k in (0, 4) else None; tap(g, 'ציירתי'); ready(g); a = D(g, '.q.a')
+        if k == 2: shot(g, 'backdraw-opt'); overflow(g, 'ציור על הגב')
+        g.locator('.bd-opt').nth(a if k != 1 else (a + 1) % 4).tap()
+        if k == 1: t = drank(g); check('ציור על הגב: טעות משקה את שניהם', 'והציור לא היה ברור' in t)
+        else: g.wait_for_timeout(1600)
+        if k < 5: nxt(g, 'ממשיכים ✍️')
+    finished(g, 'ציור על הגב')
+def auction(g):
+    txt = g.evaluate("Promise.all([import('./js/data/auction.js'),import('./js/games/auction.js')]).then(([d,m])=>d.default.flatMap(l=>[0,1].map(w=>m.lotText(l.d,w))))"); check('מכירה: כל הטקסטים מתמלאים', not [t for t in txt if any(c in t for c in '{}[]|')], [t for t in txt if any(c in t for c in '{}[]|')][:2])
+    start(g, 'auction', 'פותחים את המכירה 🔨'); B = [(3, 1), (2, 2), (0, 4), (5, 0), (1, 0)]
+    for k in range(5):
+        shot(g, 'auction-0') if k == 0 else None; tap(g, 'מציעים בסתר'); lot = D(g, '.lot'); sh = D(g, '.shield')
+        for _ in range(2):
+            who = 0 if 'הוא' in g.locator('.pass h2').inner_text() else 1; ready(g)
+            for _ in range(B[k][who]): g.locator('.bid-btn').nth(1).tap()
+            if k == 0 and who == 0: check('מכירה: ההצעה נספרת', g.locator('.bid-num').inner_text() == '3'); shot(g, 'auction-1'); overflow(g, 'מכירה')
+            tap(g, 'סוגר הצעה')
+        ready(g); g.wait_for_timeout(1500); shot(g, 'auction-2') if k == 0 else None; g.wait_for_timeout(1700)
+        if k == 1: t = drank(g); check('מכירה: אותה הצעה = שניכם משלמים', t.count('הצעתם אותו דבר') == 2); g.wait_for_timeout(200); continue
+        w = 0 if B[k][0] > B[k][1] else 1
+        if g.locator('.overlay:not(.closing)').count(): t = drank(g); check('מכירה: הזוכה משלם את ההצעה', sh[w] or 'המחיר שהצעת' in t, t.replace('\n', ' ')[:90]) if k in (0, 2) else None
+        if k == 0: shot(g, 'auction-3')
+        nxt(g, 'לסיום 🔨' if k == 4 else 'לפריט הבא 🔨')
+    finished(g, 'מכירה פומבית')
+def catmouse(g):
+    # חתול שמשתמש ברמזים צריך לתפוס חלק מהפעמים, לא תמיד ולא אף פעם
+    rate = g.evaluate("""import('./js/games/catmouse.js').then(m=>{const N=25;let c=0;const G=700;const nb=[...Array(N)].map((_,a)=>[...Array(N).keys()].filter(b=>m.dist(a,b)<=1));const R=a=>a[Math.floor(Math.random()*a.length)];for(let k=0;k<G;k++){const r=[Math.floor(Math.random()*N)];while(r.length<m.STEPS)r.push(R(nb[r[r.length-1]]));let cand=new Set([...Array(N).keys()]);for(let i=0;i<m.STEPS;i++){const gs=i?R([...cand]):12;const d=m.dist(gs,r[i]);if(!d){c++;break}cand=new Set([...cand].filter(x=>m.dist(gs,x)===d).flatMap(x=>nb[x]))}}return c/G})"""); check('חתול ועכבר: מאוזן (תפיסה 35%–85%)', .35 < rate < .85, round(rate, 2))
+    start(g, 'catmouse', 'מתחבאים 🐭')
+    for k in range(2):
+        ready(g); cell = lambda i: g.locator('.cm-cell').nth(i); route = [0, 1, 2, 3, 4, 9]; cell(0).tap(); cell(12).tap(); check('חתול ועכבר: אי אפשר לקפוץ רחוק', len(D(g, '.route')) == 1) if k == 0 else None
+        for i in route[1:]: cell(i).tap()
+        shot(g, 'catmouse-1') if k == 0 else None; overflow(g, 'חתול ועכבר') if k == 0 else None; tap(g, 'המסלול מוכן'); ready(g)
+        if k == 0: cell(24).tap(); g.wait_for_timeout(80); check('חתול ועכבר: רמז מרחק נכון', '8 צעדים' in g.locator('.hc-meter b').inner_text()); cell(20).tap(); cell(2).tap(); shot(g, 'catmouse-2'); t = drank(g); check('חתול ועכבר: תפיסה בזינוק 3', 'בזינוק 3' in t); nxt(g, 'ממשיכים 🐭')
+        else: [cell(20).tap() for _ in range(6)]; t = drank(g); check('חתול ועכבר: ברח = החתול שותה', 'לאוויר' in t)
+    finished(g, 'חתול ועכבר')
+def blindmaze(g):
+    bad = g.evaluate("import('./js/games/blindmaze.js').then(m=>{let b=0;for(let k=0;k<1500;k++){const M=m.makeMaze();if(M.path[0]!==M.start||M.path[M.path.length-1]!==M.goal||M.path.some(x=>x==null)||M.path.includes(M.bonus))b++;for(let i=0;i<30;i++)if(m.solve(M.walls,M.start,i).some(x=>x==null))b++}return b})"); check('מבוך: תמיד יש דרך לכל תא', bad == 0, bad)
+    start(g, 'blindmaze', 'למבוך 🌀')
+    for k in range(2):
+        ready(g); g.wait_for_timeout(250); r = g.evaluate("()=>{const r=document.querySelector('.maze').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}"); path = D(g, '.M.path'); cw = D(g, '.cell')
+        if k == 0: shot(g, 'maze-1'); overflow(g, 'מבוך'); touch(g, 'touchStart', [(0, *r)]); touch(g, 'touchMove', [(0, r[0], r[1] + cw * 2)]); touch(g, 'touchEnd', []); h1 = D(g, '.hits'); check('מבוך: קיר עוצר ונספר', h1 == 1 and D(g, '.pos.y') < 6, h1); g.wait_for_timeout(500)
+        for a, b in zip(path, path[1:]):
+            c = D(g, '.pos'); tx, ty = b % 5 + .5, b // 5 + .5; dx, dy = (tx - c['x']) * cw, (ty - c['y']) * cw; touch(g, 'touchStart', [(0, *r)]); 
+            if a // 5 == b // 5: touch(g, 'touchMove', [(0, r[0], r[1] + dy)]); touch(g, 'touchMove', [(0, r[0] + dx, r[1] + dy)])
+            else: touch(g, 'touchMove', [(0, r[0] + dx, r[1])]); touch(g, 'touchMove', [(0, r[0] + dx, r[1] + dy)])
+            touch(g, 'touchEnd', [])
+        g.wait_for_timeout(150); check('מבוך: הדרך הנכונה יוצאת', 'יצאתם' in g.locator('.kit-score').inner_text(), g.locator('.kit-score').inner_text().replace('\n', ' ')); g.wait_for_timeout(1500)
+        if g.locator('.overlay:not(.closing)').count() and k == 0: drank(g)
+        if k == 0: nxt(g, 'ממשיכים 🌀')
+    finished(g, 'מבוך עיוור')
+def fishing(g):
+    u = g.evaluate("import('./js/games/fishing.js').then(m=>{let b=0;for(let i=0;i<2000;i++){const p=m.plan();const a=[...p.fake,p.real];if(a.some((x,k)=>k&&x-a[k-1]<700)||p.real>13500||p.fake.length>3)b++}return [b,m.kilos(100)>m.kilos(700)]})"); check('דייג: נגיסות מרווחות, מהיר = דג גדול', u == [0, True], u)
+    start(g, 'fishing', 'זורקים חכה 🎣')
+    for i in range(2):
+        ready(g); pull = g.locator('.groot > .btn.primary')
+        for n in range(5):
+            if n == 0 and i == 0: g.wait_for_function("__shaketDebug.ctx.dbg.st==='wait'", timeout=20000); shot(g, 'fishing-1'); overflow(g, 'דייג'); pull.dispatch_event('pointerdown'); g.wait_for_timeout(60); check('דייג: משיכה מוקדמת = הדג ברח', 'סתם נגיסה' in g.locator('.groot h2').inner_text())
+            else: g.evaluate("()=>new Promise(r=>{const f=()=>{if(__shaketDebug.ctx.dbg.st==='bite'){document.querySelector('.groot > .btn.primary').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));r()}else setTimeout(f,8)};f()})"); g.wait_for_timeout(60); (check('דייג: משיכה בזמן תופסת דג', 'ק״ג' in g.locator('.groot h2').inner_text()), g.wait_for_timeout(250), shot(g, 'fishing-2')) if n == 1 and i == 0 else None
+            g.wait_for_function("__shaketDebug.ctx.dbg.st!=='done'||!!document.querySelector('.groot .bigword')", timeout=15000)
+        nxt(g, 'לתוצאה 🎣' if i else 'מעבירים את החכה 🎣')
+    finished(g, 'הדייג')
+PILOT = """()=>{const d=()=>__shaketDebug.ctx.dbg;const go=()=>{const D=d();if(!D||!D.L)return;const L=D.L;const key=D.k;if(go.k!==key){go.k=key;const S=2;const W=50,H=65;const ok=(x,y)=>x>=5.5&&y>=5.5&&x<=94.5&&y<=124.5&&L.o.every(o=>Math.hypot(x-o[0],y-o[1])>10.4);const id=(i,j)=>j*W+i;const st=id(Math.round(L.s[0]/S),Math.round(L.s[1]/S));const gl=id(Math.round(L.g[0]/S),Math.round(L.g[1]/S));const pr={[gl]:gl};const q=[gl];while(q.length){const c=q.shift();const i=c%W,j=(c/W)|0;[[1,0],[-1,0],[0,1],[0,-1]].forEach(([a,b])=>{const x=i+a,y=j+b;if(x<0||y<0||x>=W||y>=H)return;const n=id(x,y);if(pr[n]==null&&ok(x*S,y*S)){pr[n]=c;q.push(n)}})}const p=[];let c=st;if(pr[c]==null){window.__nopath=(window.__nopath||0)+1;go.p=[[L.g[0],L.g[1]]]}else{while(c!==gl){p.push([(c%W)*S,((c/W)|0)*S]);c=pr[c]}p.push(L.g);go.p=p}go.i=0;go.v=null}
+ const P=D.pos;while(go.i<go.p.length-1&&Math.hypot(P.x-go.p[go.i][0],P.y-go.p[go.i][1])<3.5)go.i++;if(go.i>2){const s=go.p[0];if(Math.hypot(P.x-s[0],P.y-s[1])<1&&go.i>4)go.i=0}const t=go.p[Math.min(go.p.length-1,go.i)];const l=go.v||{x:P.x,y:P.y,t:performance.now()-16};const n=performance.now();const dt=Math.max(.008,(n-l.t)/1000);const vx=(P.x-l.x)/dt,vy=(P.y-l.y)/dt;go.v={x:P.x,y:P.y,t:n};D.inp.x=Math.max(-1,Math.min(1,(t[0]-P.x)*.07-vx*.035));D.inp.y=Math.max(-1,Math.min(1,(t[1]-P.y)*.07-vy*.035))};window.__pilot=setInterval(go,16)}"""
+def tray(g):
+    start(g, 'tray', 'מרימים מגש 🟡'); check('מגש: בלי חיישן יש שני מחוונים', g.locator('.tilt').count() == 2); shot(g, 'tray-1'); overflow(g, 'מגש'); g.evaluate(PILOT)
+    for k in range(3):
+        tap(g, 'מתחילים 🟡'); g.wait_for_timeout(800); shot(g, 'tray-2') if k == 2 else None; g.wait_for_function("/הגעתם|לא הפעם/.test(document.querySelector('.kit-score')?.innerText||'')", timeout=60000); t = g.locator('.kit-score').inner_text(); check(f'מגש {k + 1}: אפשר לעבור', 'הגעתם' in t, t.replace('\n', ' ')); g.wait_for_timeout(1300)
+        if g.locator('.overlay:not(.closing)').count() and k < 2: drank(g)
+        if k < 2: nxt(g, 'למגש הבא 🟡')
+    check('מגש: לכל מגש יש מסלול', not g.evaluate('window.__nopath||0')); g.evaluate('clearInterval(window.__pilot)')
+    if '3' and g.locator('.overlay').count() == 0: g.wait_for_selector('.overlay')
+    while not g.locator('.end3d').count(): drank(g); g.wait_for_timeout(500)
+    # חיישן הטיה: הטלפון מוטה ימינה, הכדור מתגלגל ימינה
+    T = "([b,c])=>window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{alpha:0,beta:b,gamma:c}))"; g.evaluate("__shaketDebug.startGame('tray')"); g.wait_for_timeout(200); g.evaluate(T, [10, 2]); tap(g, 'מרימים מגש 🟡'); check('מגש: עם חיישן אין מחוונים', g.locator('.tilt').count() == 0); tap(g, 'מחזיקים ישר?'); x0 = D(g, '.pos.x'); g.evaluate(T, [10, 9]); g.wait_for_timeout(500); check('מגש: ההטיה מגלגלת את הכדור', D(g, '.pos.x') > x0 + 2, [x0, D(g, '.pos.x')])
+def penalty(g):
+    u = g.evaluate("import('./js/games/penalty.js').then(m=>[m.kickResult(3,0,.9),m.kickResult(3,1,.9),m.kickResult(0,0,.9),m.kickResult(0,0,.1)])"); check('פנדלים: חוקי הצלה', u == ['save', 'goal', 'goal', 'over'], u)
+    start(g, 'penalty', 'לנקודה הלבנה ⚽')
+    for turn in range(2):
+        ready(g); c = lambda i: g.locator('.pk-cell').nth(i); ks = [3, 4, 5] if turn == 0 else [4, 4, 4]; [c(i).tap() for i in ks]; shot(g, 'penalty-1') if turn == 0 else None; overflow(g, 'פנדלים') if turn == 0 else None; tap(g, 'סגור 🔒'); g.wait_for_timeout(150); [c(1 if turn == 0 else 0).tap() for _ in range(3)]; shot(g, 'penalty-2') if turn == 0 else None; tap(g, 'סגור 🔒'); g.wait_for_timeout(150)
+    ready(g); g.wait_for_timeout(1900); shot(g, 'penalty-3'); g.wait_for_selector('.overlay:not(.closing)', timeout=60000); check('פנדלים: התוצאה נכונה (2 מול 0)', sorted(D(g, '.goals')) == [0, 2], D(g, '.goals')); finished(g, 'פנדלים')
+def halves(g):
+    u = g.evaluate("import('./js/games/halves.js').then(m=>{const sq=[[0,0],[10,0],[10,10],[0,10]];const b=[];for(const k of Object.keys(m.SHAPES)){for(let i=0;i<20;i++){const P=m.SHAPES[k]();if(P.length<4||P.flat().some(x=>!Number.isFinite(x)||Math.abs(x)>62)){b.push(k);break}const a=[Math.random()*20-10,Math.random()*20-10],q=[Math.random()*20-10,30];const s=m.share(P,a,q)+m.share(P,q,a);if(Math.abs(s-100)>.01){b.push(k+' '+s);break}}}return [m.share(sq,[5,-1],[5,11]),m.share(sq,[2,-1],[2,11]),b]})"); check('חצי־חצי: חישוב השטח נכון בכל הצורות', abs(u[0] - 50) < .01 and abs(min(u[1], 100 - u[1]) - 20) < .01 and not u[2], u)
+    start(g, 'halves', 'חותכים ✂️')
+    for k in range(5):
+        for q in range(2):
+            g.wait_for_timeout(150); r = g.evaluate("()=>{const r=document.querySelector('.cut').getBoundingClientRect();return [r.x,r.y]}"); c = D(g, '.c'); S = D(g, '.S'); p = D(g, '.turn'); off = 0 if p == 0 else 13
+            # שחקן 0 מחפש את החצי בעזרת החישוב, שחקן 1 חותך הצידה
+            x = g.evaluate("(off)=>import('./js/games/halves.js').then(m=>{const P=__shaketDebug.ctx.dbg.P;let lo=-60,hi=60;for(let i=0;i<40;i++){const x=(lo+hi)/2;const s=m.share(P,[x,-60],[x,60]);const s2=m.share(P,[-59,-60],[-59,60]);((s>50)===(s2>50))?lo=x:hi=x}return (lo+hi)/2+off})", off); X = r[0] + c[0] + x * S; touch(g, 'touchStart', [(0, X, r[1] + c[1] - 55 * S)]); touch(g, 'touchMove', [(0, X, r[1] + c[1])]); 
+            if k == 0 and q == 0: g.wait_for_timeout(80); shot(g, 'halves-1'); overflow(g, 'חצי־חצי')
+            touch(g, 'touchMove', [(0, X, r[1] + c[1] + 55 * S)]); touch(g, 'touchEnd', []); g.wait_for_timeout(850 if q == 0 else 300)
+        shot(g, 'halves-2') if k == 0 else None; cut = D(g, '.cuts') if k == 0 else None; check('חצי־חצי: המדויק מנצח', abs(cut[0]['s'] - 50) < 1.5 and cut[1]['s'] > cut[0]['s'], [round(z['s'], 1) for z in cut]) if k == 0 else None
+        drank(g); g.wait_for_timeout(200)
+        if g.locator('.overlay:not(.closing)').count(): break
+    finished(g, 'חצי־חצי')
+def highlow(g):
+    start(g, 'highlow', 'מחלקים קלפים 🃏')
+    for k in range(6):
+        g.wait_for_timeout(150); want = {0: 3, 1: 1, 2: 6}.get(k, 1); lose = k == 1
+        check('גבוה/נמוך: אי אפשר לעצור לפני ניחוש', g.locator('.btn.gold').is_disabled()) if k == 0 else None
+        for n in range(want):
+            up = g.evaluate("()=>{const d=__shaketDebug.ctx.dbg;const a=d.val(d.cur),b=d.val(d.deck[d.deck.length-1]);if(a===b){d.deck.unshift(d.deck.pop());return null}return b>a}")
+            while up is None: up = g.evaluate("()=>{const d=__shaketDebug.ctx.dbg;const a=d.val(d.cur),b=d.val(d.deck[d.deck.length-1]);if(a===b){d.deck.unshift(d.deck.pop());return null}return b>a}")
+            tap(g, 'גבוה' if up != lose else 'נמוך', exact=False) if False else g.locator('.groot .row .btn').nth(0 if up != lose else 1).tap(); g.wait_for_timeout(1300)
+            if k == 0 and n == 1: shot(g, 'highlow-1'); overflow(g, 'גבוה/נמוך')
+        if lose: t = drank(g); check('גבוה/נמוך: טעות = שותים את הקופה', 'על הטעות' in t)
+        elif want == 6: t = drank(g); check('גבוה/נמוך: קופה מלאה = 10', '10' in t)
+        else: g.locator('.btn.gold').tap(); t = drank(g); check('גבוה/נמוך: עצירה משקה את השני 3', '🥤 3' in t, t.replace('\n', ' ')[:80]) if k == 0 else None
+        if k < 5: nxt(g, 'לקלפים 🃏')
+    finished(g, 'גבוה או נמוך')
+def hockey(g):
+    start(g, 'hockey', 'לשולחן 🏒'); g.wait_for_function('__shaketDebug.ctx.dbg.on', timeout=8000); W, H = D(g, '.W'), D(g, '.H'); top = g.evaluate("document.querySelector('.hockey').getBoundingClientRect().top")
+    touch(g, 'touchStart', [(0, W / 2, top + H * .8)]); touch(g, 'touchStart', [(0, W / 2, top + H * .8), (1, W / 3, top + H * .2)]); touch(g, 'touchMove', [(0, W * .7, top + H * .2), (1, W * .3, top + H * .9)]); g.wait_for_timeout(500); m = D(g, '.mal'); check('הוקי: שתי אצבעות יחד, וכל אחד נשאר בחצי שלו', m[0]['y'] > H / 2 and m[1]['y'] < H / 2 and abs(m[0]['x'] - W * .7) < 20 and abs(m[1]['x'] - W * .3) < 20, [round(z['x']) for z in m]); shot(g, 'hockey-1'); touch(g, 'touchEnd', [])
+    g.evaluate("(()=>{const d=__shaketDebug.ctx.dbg;d.puck.x=d.W/2;d.puck.y=d.H*.62;d.puck.vx=0;d.puck.vy=0;window.__up=0;setInterval(()=>{window.__up=Math.min(window.__up,d.puck.vy)},8)})()"); touch(g, 'touchStart', [(0, W / 2, top + H * .85)]); [(touch(g, 'touchMove', [(0, W / 2, top + H * (.85 - .03 * i))]), g.wait_for_timeout(16)) for i in range(9)]; g.wait_for_timeout(60); up = g.evaluate('window.__up'); check('הוקי: מכה מעיפה את הדיסקית למעלה', up < -150, up); touch(g, 'touchEnd', [])
+    for _ in range(6):
+        g.wait_for_function("__shaketDebug.ctx.dbg.on||!!document.querySelector('.overlay')", timeout=9000)
+        if g.locator('.overlay').count(): break
+        g.evaluate("(()=>{const d=__shaketDebug.ctx.dbg;d.mal[1].tx=d.mal[1].x=d.W*.1;d.puck.x=d.W/2;d.puck.y=d.H*.1;d.puck.vx=0;d.puck.vy=-d.H*1.5})()"); g.wait_for_timeout(350); shot(g, 'hockey-2') if _ == 0 else None; check('הוקי: גול נספר', D(g, '.score')[0] >= 1) if _ == 0 else None
+    finished(g, 'הוקי שולחן')
+def tug(g):
+    start(g, 'tug', 'לתפוס את החבל 🪢')
+    for k in range(2):
+        g.wait_for_function("__shaketDebug.ctx.dbg.st==='run'", timeout=8000); red = False
+        for i in range(160):
+            st = g.evaluate("[__shaketDebug.ctx.dbg.st,__shaketDebug.ctx.dbg.green,__shaketDebug.ctx.dbg.x]")
+            if st[0] != 'run': break
+            if st[1] and (red or k or st[2] < .45): g.touchscreen.tap(VP[0] * .7, VP[1] * .8)
+            elif not red and k == 0 and st[2] > .1:
+                g.wait_for_function('!__shaketDebug.ctx.dbg.green', timeout=8000); g.wait_for_timeout(280); x0 = D(g, '.x')
+                if D(g, '.green') is False: g.touchscreen.tap(VP[0] * .7, VP[1] * .8); g.wait_for_timeout(40); red = True; check('חבל: הקשה באדום מחליקה אחורה', D(g, '.x') < x0, [x0, D(g, '.x')]); shot(g, 'tug-2')
+            else: g.wait_for_timeout(40)
+            if i == 6 and k == 0: shot(g, 'tug-1'); overflow(g, 'חבל')
+        t = drank(g); check('חבל: מי שהקיש מנצח', 'נמשכת' in t) if k == 0 else None
+    finished(g, 'משיכת חבל')
+
 if SMALL: VP = (360, 640)
-ALL = dict(brim=brim, poison=poison, horses=horses, roulette=roulette, mines=mines, wire=wire, hotcold=hotcold)
+ALL = dict(brim=brim, poison=poison, horses=horses, roulette=roulette, mines=mines, wire=wire, hotcold=hotcold, scale=scale, backdraw=backdraw, auction=auction, catmouse=catmouse, blindmaze=blindmaze, fishing=fishing, tray=tray, penalty=penalty, halves=halves, highlow=highlow, hockey=hockey, tug=tug)
 with sync_playwright() as pw:
     for n in av or ALL:
         b, g = boot(pw, GL if n == 'hotcold' else NOGL)

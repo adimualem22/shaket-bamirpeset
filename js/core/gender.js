@@ -27,3 +27,10 @@ export function fill(tpl, map = {}) {
     .replace(/\[(\d):([^|\]]*)\|([^\]]*)\]/g, (_, d, m, f) => g(Number(d), m, f))
     .replace(/\{(\w+)\}/g, (all, k) => (k in map ? map[k] : all));
 }
+
+// כשלא מילאו שמות, השם הוא "הוא"/"היא". אחרי מילת יחס זה לא עברית: "של הוא" → "שלו", "להיא" → "לה"
+const PREP = [['של הוא', 'שלו'], ['של היא', 'שלה'], ['את הוא', 'אותו'], ['את היא', 'אותה'], ['על הוא', 'עליו'], ['על היא', 'עליה'], ['להוא', 'לו'], ['להיא', 'לה']];
+export function prep(text) {
+  if ([0, 1].every((i) => (state.players[i]?.name || '').trim())) return text;
+  return PREP.reduce((s, [a, b]) => s.replace(new RegExp(`(^|[\\s(])${a}(?=[\\s.,!?:;)]|$)`, 'g'), `$1${b}`), text);
+}

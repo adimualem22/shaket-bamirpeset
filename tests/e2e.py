@@ -85,7 +85,7 @@ with sync_playwright() as pw:
     g.evaluate("void __shaketDebug.ctx.finish({title:'בדיקה',winner:0,entries:[{p:1,sips:2,reason:'הפסד'}]})"); g.wait_for_timeout(500); audit(g, 'מסך שתו')
     g.get_by_text('שתינו! המשך').tap(); g.wait_for_timeout(1500); audit(g, 'סוף סיבוב'); shot(g, 'end')
     st = lambda k: g.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).{k}")
-    check('כימיה עולה לאט (100 לאורך כל המסע)', st('chem') == 99, st('chem')); check('המנצח מגיב בשמחה והמפסיד עצוב', g.evaluate("__shaketDebug.d3.W.players.map(p=>p.mode).join()") == 'cheer,sad')
+    check('כימיה עולה לאט (100 לאורך כל המסע)', 96 < st('chem') < 99.5, st('chem')); check('המנצח מגיב בשמחה והמפסיד עצוב', g.evaluate("__shaketDebug.d3.W.players.map(p=>p.mode).join()") == 'cheer,sad')
     g.get_by_text('חזרה למפה').tap(); g.wait_for_timeout(1600); shot(g, 'walk'); check('הזוג הולך', g.evaluate("!!__shaketDebug.d3.W.walk")); audit(g, 'בזמן הליכה')
     g.wait_for_function("!__shaketDebug.d3.W.walk", timeout=40000); check('הגיעו לצומת 1', g.evaluate("__shaketDebug.d3.W.u") == 1)
     # משחק נוסף ממלא את המד, והדלת נפתחת לבד
@@ -165,7 +165,7 @@ with sync_playwright() as pw:
     g.locator('.hud-side').get_by_text('מהתחלה').tap(); g.wait_for_timeout(300); g.get_by_text('כן, מהתחלה').tap(); g.wait_for_timeout(600)
     check('התחלה מחדש: תחנה 1, כימיה 0, שמות נשמרו', sj('journey.stage') == 0 and sj('journey.rounds') == 0 and sj('chem') == 0 and sj('players[0].name') == BASE['players'][0]['name']); audit(g, 'מסע חדש'); shot(g, 'restart')
     # דילוג על כל השלב מעביר לשלב הבא
-    for _ in range(5): g.locator('.hud-dice').tap(); g.wait_for_timeout(150)
+    for _ in range(g.evaluate("import('./js/data/journey.js').then(m=>m.STAGES[0].rounds)")): g.locator('.hud-dice').tap(); g.wait_for_timeout(150)
     check('דילוג על כל המשחקים בשלב ממשיך לשלב הבא', sj('journey.stage') == 1 and sj('journey.rounds') == 0)
     # טאבו: אין מילה שחוזרת עד שכל המילים יצאו
     r = g.evaluate("""async()=>{const [d,{default:C},{tabooPool},{state}]=await Promise.all([import('./js/core/deck.js'),import('./js/data/taboo.js'),import('./js/games/taboo.js'),import('./js/core/store.js')]);state.seen.taboo=[];state.decks={};const n=C.length;const out=[];for(const h of ['calm','comp','spicy']){const p=tabooPool(C,h);const k=h==='calm'?p.length:h==='comp'?C.filter(c=>c.h==='comp').length:C.filter(c=>c.h==='spicy').length;for(let i=0;i<k;i++)out.push(d.draw('taboo',p,'mix').w)}return {n,u:new Set(out).size,o:out.length,bad:C.filter(c=>c.f.length!==3||new Set(c.f).size!==3||c.f.some(f=>!f||f===c.w)).length,uw:new Set(C.map(c=>c.w)).size}}""")

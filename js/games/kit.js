@@ -47,3 +47,15 @@ export function canvasLoop(ctx, wrap, paint) {
 export const shuffle = (a) => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 export const wait = (ctx, ms) => new Promise((r) => ctx.timeout(r, ms));
 export const css = (v) => getComputedStyle(document.body).getPropertyValue(v).trim();
+// סיום אחיד: מי שצבר יותר מנצח, והשני שותה עוד קצת
+export function endBy(ctx, title, pts, sips = 2, extra = []) {
+  const w = pts[0] === pts[1] ? null : pts[0] > pts[1] ? 0 : 1;
+  ctx.finish({ title: `${title} · ${name(0)} ${pts[0]} · ${name(1)} ${pts[1]}`, winner: w, entries: [...extra, ...(w == null ? [] : [{ p: 1 - w, sips, alt: true, reason: 'הפסד במשחק' }])] });
+}
+// מסך ביניים קצר עם ניקוד וכפתור המשך
+export function between(ctx, kids, label, go) {
+  clear(ctx.root);
+  ctx.root.append(h('div', { class: 'card stack center' }, kids), btn(label, go, 'primary huge block'));
+}
+// גרירה על האזור הזה לא נחשבת גלילה. בלי זה כרום בולע את הלחיצה הראשונה על כפתור אחרי גרירה מהירה
+export const dragOnly = (ctx, el) => ctx.on(el, 'touchstart', (e) => e.preventDefault(), { passive: false });

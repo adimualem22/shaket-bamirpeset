@@ -233,7 +233,7 @@ function renderSetup() {
     h('div', { class: 'hero' },
       setupHost,
       h('h1', null, 'שקט במרפסת'),
-      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 24 מיני-משחקים וחדר בריחה של 15 פרקים, מתחיל רגוע ונגמר בסף רתיחה.')),
+      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 36 מיני-משחקים וחדר בריחה של 15 פרקים, מתחיל רגוע ונגמר בסף רתיחה.')),
     h('div', { class: 'card stack' },
       h('label', { class: 'field' }, '🙋‍♂️ השם שלו', n0),
       h('label', { class: 'field' }, '🙋‍♀️ השם שלה', n1),
@@ -268,6 +268,7 @@ const GAME_CAT = {
   simon: 'brain', trivia: 'brain', battleship: 'brain', drawing: 'brain',
   twister: 'touch', steady: 'touch', tower: 'touch', balloon: 'touch',
   brim: 'touch', wire: 'touch', mines: 'talk', hotcold: 'touch', poison: 'brain', horses: 'speed', roulette: 'speed',
+  scale: 'talk', auction: 'talk', backdraw: 'touch', blindmaze: 'touch', tray: 'touch', catmouse: 'brain', penalty: 'brain', halves: 'brain', highlow: 'brain', fishing: 'speed', hockey: 'speed', tug: 'speed',
 };
 function isFav(id) { return Array.isArray(state.favs) && state.favs.includes(id); }
 function toggleFav(id) {

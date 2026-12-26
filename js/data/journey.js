@@ -6,14 +6,14 @@ export const STAGES = [
     emoji: '🌙',
     heat: 'calm',
     desc: 'מתיישבים, מוזגים, צוחקים קצת.',
-    games: ['forehead', 'trivia', 'steady', 'horses', 'simon'],
+    games: ['forehead', 'trivia', 'steady', 'horses', 'simon', 'scale', 'halves'],
   },
   {
     name: 'תחרותי ואגרסיבי',
     emoji: '⚔️',
     heat: 'comp',
     desc: 'עכשיו זה אישי. רצפים, נקמות, בלי רחמים.',
-    games: ['taboo', 'clock', 'typing', 'tower', 'battleship'],
+    games: ['taboo', 'clock', 'typing', 'tower', 'battleship', 'penalty', 'hockey', 'highlow'],
   },
   {
     name: 'כאוס שיכור',
@@ -21,14 +21,14 @@ export const STAGES = [
     heat: 'mix',
     chaos: true,
     desc: 'הפתעות בר כל שני סיבובים. הכול מעורבב.',
-    games: ['brim', 'balloon', 'roulette', 'reflex', 'escape'],
+    games: ['brim', 'balloon', 'roulette', 'reflex', 'escape', 'tug', 'fishing', 'tray'],
   },
   {
     name: 'קרוב ומפלירטט',
     emoji: '💞',
     heat: 'spicy',
     desc: 'הכיסאות מתקרבים, התוכן מתחמם.',
-    games: ['reverse', 'drawing', 'wire', 'mines', 'poison'],
+    games: ['reverse', 'drawing', 'wire', 'mines', 'poison', 'catmouse', 'blindmaze'],
   },
   {
     name: 'סף רתיחה',
@@ -36,7 +36,7 @@ export const STAGES = [
     heat: 'spicy',
     vouchers: true,
     desc: 'מחרמן במרפסת + ציד שוברים לחדר: כל ניצחון = שובר לכספת.',
-    games: ['twister', 'knowme', 'truths', 'hotcold', 'bottle'],
+    games: ['twister', 'knowme', 'truths', 'hotcold', 'bottle', 'backdraw', 'auction'],
   },
 ];
 STAGES.forEach((s) => { s.rounds = s.games.length; });
