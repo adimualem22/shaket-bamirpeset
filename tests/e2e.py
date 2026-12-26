@@ -61,6 +61,8 @@ with sync_playwright() as pw:
     g.touchscreen.tap(*pt); g.wait_for_timeout(500); check('נגיעה בתג המשחק מפעילה אותו', g.evaluate('__shaketDebug.view') == 'game')
     g.evaluate("__shaketDebug.go('home')"); g.wait_for_timeout(400)
     g.locator('.pc-edit').nth(1).tap(); g.wait_for_timeout(900); audit(g, 'עורך דמות'); shot(g, 'editor')
+    check('ברירת המחדל: דמות מצולמת', g.evaluate("__shaketDebug.d3.W.players.every(p=>p.photo&&p.pose=='idle')"))
+    g.get_by_text('תלת־ממד לעיצוב').tap(); g.wait_for_function("!__shaketDebug.d3.W.players[1].photo&&__shaketDebug.d3.W.players[1].body.visible", timeout=30000); check('מעבר לתלת־ממד: הדמות על הבמה', g.evaluate("__shaketDebug.d3.W.players[1].root.parent===__shaketDebug.d3.W.solo")); audit(g, 'עורך תלת־ממד')
     g.get_by_role('button', name='קוקו', exact=True).tap(); g.get_by_text('סיימתי').tap(); g.wait_for_timeout(500)
     check('העיצוב נשמר', g.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).players[1].av.hs") == 'ponytail01'); check('העיצוב הוחלף על הדמות', g.evaluate("__shaketDebug.d3.W.players[1].av.hs") == 'ponytail01')
     g.get_by_role('button', name='משחק חופשי').tap(); g.wait_for_timeout(600); audit(g, 'משחק חופשי'); shot(g, 'free')
@@ -133,7 +135,7 @@ with sync_playwright() as pw:
     b, g = page(pw, BASE); g.evaluate("__shaketDebug.startGame('drawing')"); g.get_by_text('🎨 מתחילים').tap(); g.wait_for_timeout(300); g.locator('.pass .btn.primary').tap(); g.wait_for_timeout(300); check('ציור: שתי מילים לבחירה', g.locator('.groot .primary.huge').count() == 2); shot(g, 'draw'); g.locator('.groot .primary.huge').first.tap(); g.wait_for_timeout(300); check('ציור מתחיל', g.locator('canvas:not(.c3d)').count() == 1); check('בלי שגיאות (ציור)', not g.errs, g.errs or ''); b.close()
 
     # דמויות: כל פריט בעורך קיים בקבצים, ברירת המחדל שמורה להתקנה בלי אינטרנט, ועיצוב מגרסה ישנה עובר
-    b, g = page(pw, {**BASE, 'players': [{'name': '', 'g': 'm', 'av': {'skin': 2, 'hs': 'beard', 'hc': 3, 'tp': 'suit', 'top': 7, 'lg': 'ripped', 'bot': 1, 'acc': 'crown'}}, {'name': '', 'g': 'f', 'av': {'hs': 'witch', 'tp': 'witch', 'top': 2, 'lg': 'cargo', 'acc': 'party'}}]})
+    b, g = page(pw, {**BASE, 'players': [{'name': '', 'g': 'm', 'av': {'photo': False, 'skin': 2, 'hs': 'beard', 'hc': 3, 'tp': 'suit', 'top': 7, 'lg': 'ripped', 'bot': 1, 'acc': 'crown'}}, {'name': '', 'g': 'f', 'av': {'photo': False, 'hs': 'witch', 'tp': 'witch', 'top': 2, 'lg': 'cargo', 'acc': 'party'}}]})
     av = g.evaluate("__shaketDebug.d3.W.players.map(p=>p.av)"); check('עיצוב ישן עובר לפריט דומה', av[0]['tp'] == 'male_elegantsuit01' and av[0]['fh'] == 'short' and av[0]['acc'] == 'crown' and av[0]['hc'] == 3 and av[1]['top'] == 2, av)
     files = g.evaluate('''async()=>{const {LOOKS,ACCS}=await import('./js/data/looks.js');const idx=await (await fetch('./models/p/index.json')).json();const skip=new Set(['none','bald','stubble','short','glasses','shades','crown','party','flower','devil','halo','cat']);const bad=[];
       for(const s of ['m','f'])for(const [k,o] of [...Object.entries(LOOKS[s]),['acc',ACCS[s]]])for(const [v] of o){if(!(await fetch(`./models/t/${s}_${k}_${v}.webp`)).ok)bad.push('thumb '+s+k+v);if(skip.has(v))continue;const it=idx[s].items[v];if(!it){bad.push(s+' '+v);continue}for(const f of [`${v}_${s}.dat`,it.t])if(!(await fetch('./models/p/'+f)).ok)bad.push(f)}return bad}'''); check('לכל פריט בעורך יש קבצים ותמונה', not files, files or '')

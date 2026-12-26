@@ -1,8 +1,12 @@
 // Service Worker קליל: שומר את כל האפליקציה במטמון לעבודה גם בלי רשת
-const VERSION = 'shaket-v4.2.0';
+const VERSION = 'shaket-v4.3.0';
 const ASSETS = [
   './',
   './css/styles.css',
+  './js/w3/photo.js',
+  './models/ph/index.json',
+  './models/ph/m_idle.webp',
+  './models/ph/f_idle.webp',
   './css/theme.css',
   './fonts/rubik-hebrew-400-normal.woff2',
   './fonts/rubik-hebrew-700-normal.woff2',

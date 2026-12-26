@@ -128,7 +128,7 @@ export class Person {
     this.glass = makeGlass(sex === 'f' ? '#ff4d7d' : '#38b6ff');
     const hand = this.bones[this.by['Hand.R']]; hand.add(this.glass); this.placeGlass(hand.matrixWorld);
     this.holdGlass = true; this.body.visible = false; live.add(this);
-    this.dress(av, drunk);
+    this.pending = this.dress(av, drunk);
   }
 
   placeGlass(handW) {

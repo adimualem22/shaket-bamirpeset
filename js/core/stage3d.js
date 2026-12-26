@@ -13,7 +13,7 @@ let cur = null; // {host, mode, opts}
 let raf = 0;
 let last = 0;
 
-const people = () => [0, 1].map((p) => ({ sex: state.players[p].g === 'f' ? 'f' : 'm', av: getAv(p), drunk: drunkOf(p) }));
+const people = () => [0, 1].map((p) => ({ sex: state.players[p].g === 'f' ? 'f' : 'm', av: getAv(p), drunk: drunkOf(p), photo: getAv(p).photo !== false }));
 
 export const ready = () => status === 'ready';
 export const failed = () => status === 'failed';
@@ -24,9 +24,10 @@ export function preload() {
   boot = (async () => {
     const [{ loadAssets }, { World }] = await Promise.all([import('../w3/assets.js'), import('../w3/world.js')]);
     const [{ loadIndex }, { prepare }] = await Promise.all([import('../w3/people.js'), import('../w3/person.js')]);
+    const { loadPhotos } = await import('../w3/photo.js');
     await Promise.all([loadAssets(), loadIndex()]);
     // עיצוב שלא ירד (אין אינטרנט) מוחלף בברירת המחדל, ששמורה בטלפון
-    await Promise.all(people().map((o) => prepare(o.sex, o.av).catch(() => prepare(o.sex, null))));
+    await Promise.all(people().map((o) => (o.photo ? loadPhotos(o.sex) : prepare(o.sex, o.av).catch(() => prepare(o.sex, null)))));
     try { await Promise.race([document.fonts.load('900 60px Rubik', 'אב1'), new Promise((r) => setTimeout(r, 1200))]); } catch { /* */ }
     canvas = h('canvas', { class: 'c3d', 'aria-hidden': 'true' });
     W = new World(canvas);

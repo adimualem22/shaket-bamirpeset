@@ -2,6 +2,7 @@
 import * as T from '../vendor/three.js';
 import { Merger, glowMaterial } from './assets.js';
 import { Person } from './person.js';
+import { PhotoPerson } from './photo.js';
 
 const C = (h) => new T.Color(h);
 const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -311,7 +312,7 @@ export class World {
 
   // ---------- שחקנים ----------
   setPlayers(list) {
-    list.forEach((o, i) => { const sig = JSON.stringify(o); let p = this.players[i]; if (p && p.sex !== o.sex) { p.root.removeFromParent(); p.dispose(); p = null; } if (!p) { p = this.players[i] = new Person(o.sex, o.av, o.drunk, i + 1); p.sig = sig; this.scene.add(p.root); this.place(); } else if (p.sig !== sig) { p.pending = p.dress(o.av, o.drunk); p.sig = sig; } });
+    list.forEach((o, i) => { const sig = JSON.stringify(o); let p = this.players[i]; if (p && (p.sex !== o.sex || !!p.photo !== !!o.photo)) { p.root.removeFromParent(); p.dispose(); p = null; } if (!p) { p = this.players[i] = new (o.photo ? PhotoPerson : Person)(o.sex, o.av, o.drunk, i + 1); p.sig = sig; p.root.userData.person = 1; if (this.mode === 'solo') { if (this.opt.p === i) this.solo.add(p.root); } else { this.scene.add(p.root); this.place(); } } else if (p.sig !== sig) { p.pending = p.dress(o.av, o.drunk); p.sig = sig; } });
   }
 
   setJourney({ pos, shown, emoji, react }) {

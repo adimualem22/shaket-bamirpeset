@@ -38,6 +38,10 @@
 - `models/world.dat`: רק אביזרי העולם (`tools/bake.mjs`). קרדיטים ב־`models/CREDITS.md`.
 - `models/p`: הדמויות הריאליסטיות (MakeHuman, CC0). כל פריט הוא `<id>_<m|f>.dat` + טקסטורה webp. איך מוסיפים תסרוקת או בגד: `tools/people.json` (רשימת פריטים ומבנה פנים), אחר כך `node tools/bake-people.mjs <checkout של ffunch/vrm-avatar-maker> <תיקייה זמנית>`, `python3 tools/pack-people.py <checkout> <תיקייה זמנית> models/p`, שם בעברית ב־`js/data/looks.js`, ו־`python3 tools/thumbs.py` לתמונות העורך (`models/t`). בסוף להעלות את `MODELS` ב־`sw.js`.
 
+## דמויות מצולמות (ברירת המחדל, `js/w3/photo.js`)
+- תמונות מג'מיני של אנשים בדויים, על רקע ירוק: `python3 tools/cutout.py <תמונה> <m|f> <idle|back|win|sad|drunk>` חותך ושומר ב־`models/ph`. תנוחה חסרה מוחלפת ב־`idle`. קובץ חדש נכנס גם ל־`ASSETS`.
+- `PhotoPerson` חייב להחזיק את אותו ממשק כמו `Person`. בעורך עוברים לתלת־ממד (`av.photo === false`) כדי לבחור שיער ובגדים.
+
 ## כללי תלת־ממד
 - קנבס WebGL **אחד** שעובר בין מסכים: `mount(host, 'map'|'duo'|'solo'|'door', opts)`.
 - כל הכפתורים הם HTML רגיל מעל הקנבס. אם WebGL נכשל האפליקציה חייבת להמשיך לעבוד.

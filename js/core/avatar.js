@@ -37,7 +37,9 @@ export function openAvatarEditor(p, onDone) {
     const keep = [...rows.querySelectorAll('.ed-strip')].map((e) => e.scrollLeft);
     const y = rows.scrollTop;
     clear(rows);
-    const x = sexOf(p); const L = LOOKS[x]; const av = getAv(p);
+    const x = sexOf(p); const L = LOOKS[x]; const av = getAv(p); const real = av.photo !== false;
+    rows.append(h('div', { class: 'seg ed-style' }, [[true, '📸 מצולם'], [false, '🧍 תלת־ממד לעיצוב']].map(([v, t]) => h('button', { type: 'button', class: real === v ? 'on' : '', 'aria-pressed': String(real === v), onclick: () => { if (real !== v) pickIt('photo', v, 'body'); } }, t))));
+    if (real) { rows.append(h('p', { class: 'small muted center' }, 'דמות מצולמת, כמו שהיא. רוצים לבחור שיער ובגדים? עוברים לתלת־ממד.')); return; }
     rows.append(pics('שיער', L.hs, 'hs', 'head'), colors('צבע שיער', HAIR_COLORS, 'hc', 'head'));
     if (L.fh) rows.append(pics('זקן', L.fh, 'fh', 'head'));
     rows.append(colors('גוון עור', SKINS, 'skin', 'head'), colors('עיניים', EYES, 'eye', 'head'), pics('אביזר', ACCS[x], 'acc', 'head'), pics('בגדים', L.tp, 'tp', 'body'));
