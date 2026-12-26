@@ -24,7 +24,9 @@ function wardrobe(sex, av) {
   if (!legs) L.push([av.lg, { top: bot, bot }]);
   if (av.sh !== 'none') L.push([av.sh, {}]);
   if (av.acc !== 'none' && !PROC.has(av.acc)) L.push([ACC_FILE[av.acc] || av.acc, {}]);
-  return L.map(([id, tint]) => { const it = index[sex].items[id]; return { id, tint, it, file: `${id}_${sex}`, t: id === 'low-poly' ? `eye_${EYE_TEX[av.eye]}.webp` : it.t }; });
+  // מגף גבוה מתחת לחצאית: החלק שהבד מכסה לא מצויר, כדי שלא יחדור דרכו
+  const hem = index[sex].items[legs ? av.tp : av.lg].y0; const hemTop = hem > 0.2 ? hem + 0.05 : 9;
+  return L.map(([id, tint]) => { const it = index[sex].items[id]; return { id, tint, it, top: it.k === 'shoes' ? hemTop : 9, file: `${id}_${sex}`, t: id === 'low-poly' ? `eye_${EYE_TEX[av.eye]}.webp` : it.t }; });
 }
 function needs(sex, av) {
   const W = wardrobe(sex, av);
@@ -39,9 +41,9 @@ const RIM = 'float rim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 
 // צביעת בד ושיער: הבהירות של הטקסטורה נשארת (קפלים, דוגמה), הצבע מוחלף
 function cloth(s) {
   Object.assign(s.uniforms, this.userData.u);
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float comp; varying float vComp; uniform float uFat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvComp = comp; transformed += objectNormal * uFat;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vComp; uniform vec4 uA; uniform vec4 uB;uniform vec2 uL;')
-    .replace('#include <map_fragment>', '#include <map_fragment>\nif (vComp < 1.5) { vec4 tt = vComp < 0.5 ? uA : uB; float ll = max(vComp < 0.5 ? uL.x : uL.y, 0.0005); float lm = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = mix(diffuseColor.rgb, tt.rgb * min(pow(lm / ll, 0.75), 2.4), tt.a); }')
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float comp; varying float vComp; varying float vY; uniform float uFat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvComp = comp; vY = position.y; transformed += objectNormal * uFat;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vComp; varying float vY; uniform float uTop; uniform vec4 uA; uniform vec4 uB;uniform vec2 uL;')
+    .replace('#include <map_fragment>', '#include <map_fragment>\nif (vY > uTop) discard;\nif (vComp < 1.5) { vec4 tt = vComp < 0.5 ? uA : uB; float ll = max(vComp < 0.5 ? uL.x : uL.y, 0.0005); float lm = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = mix(diffuseColor.rgb, tt.rgb * min(pow(lm / ll, 0.75), 2.4), tt.a); }')
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${RIM}`);
 }
 function skinMat(map) { const m = new T.MeshStandardMaterial({ map, roughness: 0.58, metalness: 0 }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${RIM}`); }; return m; }
@@ -52,7 +54,7 @@ function itemMat(w, soft) {
   const k = w.it.k; const cut = !!w.it.cut; const m = new T.MeshStandardMaterial({ map: tex(w.t), roughness: ROUGH[k] ?? 0.82, metalness: 0, side: k === 'eyes' || k === 'teeth' ? T.FrontSide : T.DoubleSide });
   if (soft) { m.transparent = true; m.depthWrite = false; m.alphaTest = 0.02; } else if (cut) { m.alphaTest = 0.5; m.alphaToCoverage = true; }
   const l = w.it.lum || [1, 1, 1]; const a = w.tint.all || null;
-  m.userData.u = { uFat: { value: k === 'top' ? 0.007 : k === 'hair' && soft ? 0.0006 : 0 }, uA: { value: v4(a || w.tint.bot) }, uB: { value: v4(a || w.tint.top) }, uL: { value: new T.Vector2(l[0] || l[1] || 1, l[1] || l[0] || 1) } };
+  m.userData.u = { uTop: { value: w.top ?? 9 }, uFat: { value: k === 'top' ? 0.007 : k === 'hair' && soft ? 0.0006 : 0 }, uA: { value: v4(a || w.tint.bot) }, uB: { value: v4(a || w.tint.top) }, uL: { value: new T.Vector2(l[0] || l[1] || 1, l[1] || l[0] || 1) } };
   m.onBeforeCompile = cloth; return m;
 }
 
