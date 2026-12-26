@@ -23,7 +23,10 @@ export function preload() {
   status = 'loading';
   boot = (async () => {
     const [{ loadAssets }, { World }] = await Promise.all([import('../w3/assets.js'), import('../w3/world.js')]);
-    await loadAssets();
+    const [{ loadIndex }, { prepare }] = await Promise.all([import('../w3/people.js'), import('../w3/person.js')]);
+    await Promise.all([loadAssets(), loadIndex()]);
+    // עיצוב שלא ירד (אין אינטרנט) מוחלף בברירת המחדל, ששמורה בטלפון
+    await Promise.all(people().map((o) => prepare(o.sex, o.av).catch(() => prepare(o.sex, null))));
     try { await Promise.race([document.fonts.load('900 60px Rubik', 'אב1'), new Promise((r) => setTimeout(r, 1200))]); } catch { /* */ }
     canvas = h('canvas', { class: 'c3d', 'aria-hidden': 'true' });
     W = new World(canvas);
@@ -75,7 +78,8 @@ function measure() {
   W.resize(r.width, r.height, cur.opts.insets ? cur.opts.insets() : { top: 0, bottom: 0 });
 }
 
-export function refresh() { if (W) W.setPlayers(people()); }
+// מחזיר true כשהעיצוב החדש כבר על המסך, false אם הקבצים לא ירדו
+export function refresh() { if (!W) return Promise.resolve(true); W.setPlayers(people()); return Promise.all(W.players.map((p) => p.pending)).then((a) => !a.includes(false)); }
 export function setOpt(o) { if (cur) { Object.assign(cur.opts, o); if (W) Object.assign(W.opt || {}, o); } }
 
 function kick() { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(loop); }

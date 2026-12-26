@@ -28,16 +28,19 @@
 ## מבנה
 - `js/app.js`: מסכים וניווט (`go`, `renderHome`, `renderJourney`, `startGame`, `endScreen`).
 - `js/core/`: `store` (מצב ב־localStorage), `engine` (שתייה, עונשים), `deck` (חבילות תוכן), `bedroom`, `avatar` (עורך דמות), `journey` (צמתים ואזורים), `stage3d` (הגשר לתלת־ממד), `ui`.
-- `js/w3/`: `assets` (טעינת `models/world.dat`), `person` (דמויות, שלד, הנפשות), `world` (איים, שביל, מצלמה, דלת).
+- `js/w3/`: `assets` (טעינת `models/world.dat`), `people` (טעינת `models/p`, שחרור זיכרון), `person` (הרכבת דמות, צביעה, הבעות, שלד, הנפשות), `world` (איים, שביל, מצלמה, דלת).
 - `js/data/`: תוכן. `looks.js` = אפשרויות עיצוב לדמויות. `js/games/`: 25 משחקים, רשומים ב־`index.js`.
 - `css/styles.css` ואז `css/theme.css` שדורס אותו.
 - `js/vendor/three.js`: three.js r180 מצומצם. נוצר מ־`tools/three-entry.js` עם esbuild (`--bundle --minify --format=esm`). צריך מחלקה חדשה של three? להוסיף שם ולבנות מחדש.
-- `models/world.dat`: נוצר על ידי `tools/bake.mjs`. קרדיטים ב־`models/CREDITS.md`.
+- `models/world.dat`: רק אביזרי העולם (`tools/bake.mjs`). קרדיטים ב־`models/CREDITS.md`.
+- `models/p`: הדמויות הריאליסטיות (MakeHuman, CC0). כל פריט הוא `<id>_<m|f>.dat` + טקסטורה webp. איך מוסיפים תסרוקת או בגד: `tools/people.json` (רשימת פריטים ומבנה פנים), אחר כך `node tools/bake-people.mjs <checkout של ffunch/vrm-avatar-maker> <תיקייה זמנית>`, `python3 tools/pack-people.py <checkout> <תיקייה זמנית> models/p`, שם בעברית ב־`js/data/looks.js`, ו־`python3 tools/thumbs.py` לתמונות העורך (`models/t`). בסוף להעלות את `MODELS` ב־`sw.js`.
 
 ## כללי תלת־ממד
 - קנבס WebGL **אחד** שעובר בין מסכים: `mount(host, 'map'|'duo'|'solo'|'door', opts)`.
 - כל הכפתורים הם HTML רגיל מעל הקנבס. אם WebGL נכשל האפליקציה חייבת להמשיך לעבוד.
-- הדמויות בוגרות. לא להחליף לסגנון ילדותי.
+- הדמויות בוגרות וריאליסטיות. לא להחליף לסגנון ילדותי או מצויר (הפנים הקודמות נראו לבעל הפרויקט מפחידות).
+- עיצוב מתחלף רק כשכל הקבצים שלו ירדו (`Person.dress`), כך שדמות אף פעם לא נראית בלי בגדים.
+- פריט שחודר דרך שיער או מכסה עין לא נכנס לרשימה.
 - הציור מוגבל ל־60 תמונות בשנייה (`stage3d.js`), כי מכשיר היעד הוא Galaxy A54 עם מסך 120 הרץ.
 - טלפון חלש: `World.measure()` מוריד רזולוציה ואז צללים.
 

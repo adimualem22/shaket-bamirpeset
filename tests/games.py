@@ -131,12 +131,16 @@ def hotcold(g, tag=''):
             z = g.evaluate("()=>{const W=__shaketDebug.d3.W;const p=W.players[W.opt.p];const v=p.root.position.clone();const pos=n=>{p.bones[p.by[n]].getWorldPosition(v);return {x:v.x,y:v.y,z:v.z+.1}};const test=(q)=>{const s=W.soloPoint(q);const h=W.soloHit(s.x,s.y);return h?(h.zone||'ok'):'miss'};const hp=pos('Hips'),nk=pos('Neck');return {sex:p.sex,groin:test({...hp,y:hp.y+.02}),chest:test({...nk,y:nk.y-.17}),belly:test({...hp,y:hp.y+.15}),face:test({...nk,y:nk.y+.22}),shin:test({...pos('LowerLeg.L'),z:.05}),hand:test(pos('Hand.L'))}}")
             exp = {'groin': 'private', 'chest': 'private' if z['sex'] == 'f' else 'ok', 'belly': 'ok', 'face': 'ok', 'shin': 'ok', 'hand': 'ok'}; check('חם־קר: אזורים על הגוף', all(z[k] == v for k, v in exp.items()), z)
         g.touchscreen.tap(*at(neck)); g.wait_for_timeout(250); check(f'חם־קר{tag}: הצוואר חסום במרפסת', 'שמור לחדר' in g.locator('.toast').inner_text() and g.locator('.hc-dot').count() == 0, g.locator('.toast').inner_text())
-        target = {'x': .1, 'y': 1.72, 'z': .08} if run == 0 else {'x': .1, 'y': .6, 'z': .05}
+        # הדמויות בגבהים שונים: הנקודות נלקחות מהשלד
+        bone = lambda n: g.evaluate("n=>{const W=__shaketDebug.d3.W;const p=W.players[W.opt.p];const v=p.root.position.clone();p.bones[p.by[n]].getWorldPosition(v);return {x:v.x,y:v.y,z:v.z}}", n)
+        if tag: face = {'x': .1, 'y': 1.72, 'z': .08}; low = {'x': .1, 'y': .6, 'z': .05}; knee = {'x': .1, 'y': .5, 'z': .05}
+        else: e = bone('Eye.L'); face = {'x': e['x'], 'y': e['y'] - .03, 'z': e['z'] + .02}; k1 = bone('LowerLeg.L'); low = {**k1, 'y': k1['y'] - .03}; knee = {**k1, 'y': k1['y'] - .1}
+        target = face if run == 0 else low
         g.touchscreen.tap(*at(target)); g.wait_for_timeout(200); check(f'חם־קר{tag}: סימון נקודה', g.locator('.hc-dot').count() == 1); tap(g, 'זה המקום'); ready(g); g.wait_for_timeout(900)
         if run == 0:
             g.touchscreen.tap(*at(knee)); g.wait_for_timeout(250); far = g.locator('.hc-meter b').inner_text(); shot(g, 'hotcold-2' + tag); check(f'חם־קר{tag}: רחוק = קר', any(w in far for w in ('קר', 'קפוא')), far); g.touchscreen.tap(*at(target)); g.wait_for_timeout(250); check(f'חם־קר{tag}: מצא', 'בדיוק' in g.locator('.hc-meter b').inner_text()); g.wait_for_timeout(900); d = g.evaluate("()=>{const r=[...document.querySelectorAll('.hc-dot')].pop().getBoundingClientRect();return [r.x+13,r.y+13]}"); q = at(target); check(f'חם־קר{tag}: הנקודה נשארת על הגוף', abs(d[0]-q[0]) < 5 and abs(d[1]-q[1]) < 5, [d, q]); shot(g, 'hotcold-3' + tag); g.locator('.groot .btn.primary').tap(); t = drank(g)
         else:
-            for _ in range(6): g.touchscreen.tap(*at({'x': 0, 'y': 1.75, 'z': .1})); g.wait_for_timeout(120)
+            for _ in range(6): g.touchscreen.tap(*at(face)); g.wait_for_timeout(120)
             check(f'חם־קר{tag}: שישה ניסיונות ונגמר', 'לא מצאת' in g.locator('.hc-meter b').inner_text()); g.locator('.groot .btn.primary').tap(); drank(g)
     finished(g, 'חם־קר' + tag)
 

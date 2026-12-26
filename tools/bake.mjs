@@ -21,11 +21,12 @@ function pack(g,skinned){const n=g.verts.length;const mn=new T.Vector3(1e9,1e9,1
 const prims=(node)=>node.getMesh().listPrimitives();
 const mat4=a=>new T.Matrix4().fromArray(a);
 const lin=c=>'#'+new T.Color(c[0],c[1],c[2]).getHexString();
-const out={men:{},women:{},props:{}};
+const out={props:{}};
 // ---- characters
 const pick={men:{hair:{short:'Suit',messy:'Casual2',spiky:'Casual',beard:'Adventurer',mohawk:'Punk',crown:'King',cowboy:'Farmer'},top:{tee:'Casual2',hoodie:'Casual',tank:'Beach',suit:'Suit',vest:'Punk',shirt:'Adventurer'},legs:{jeans:'Casual2',shorts:'Casual',suit:'Suit',ripped:'Punk',cargo:'Adventurer',swim:'Beach'}},
  women:{hair:{bob:'Casual',updo:'Formal',sleek:'Soldier',side:'SciFi',mohawk:'Punk',witch:'Witch'},top:{tee:'Casual',dress:'Formal',crop:'Punk',blazer:'Suit',witch:'Witch',tank:'Soldier'},legs:{pants:'Casual',dress:'Formal',ripped:'Punk',suit:'Suit',witch:'Witch',cargo:'Soldier'}}};
-for(const sex of ['men','women']){const docs={};let joints=null,ref=null;const O=out[sex];O.parts={};
+// הדמויות הוחלפו ב־tools/bake-people.mjs (MakeHuman). כאן נשארים רק האביזרים של העולם
+for(const sex of []){const docs={};let joints=null,ref=null;const O=out[sex];O.parts={};
   for(const kind of ['hair','top','legs'])for(const[id,f]of Object.entries(pick[sex][kind])){
     const doc=docs[f]??=await io.read(`${G}modular_${sex}/${f}.glb`);
     for(const node of doc.getRoot().listNodes().filter(n=>n.getMesh()&&n.getSkin())){const nm=node.getMesh().getName();const isP={hair:/Head$/,top:/Body$/,legs:/(Legs|Pants|Feet)$/}[kind].test(nm);if(!isP)continue;

@@ -1,5 +1,5 @@
 // Service Worker קליל: שומר את כל האפליקציה במטמון לעבודה גם בלי רשת
-const VERSION = 'shaket-v3.4.0';
+const VERSION = 'shaket-v4.0.0';
 const ASSETS = [
   './',
   './css/styles.css',
@@ -77,23 +77,68 @@ const ASSETS = [
   './js/games/typing.js',
   './js/vendor/three.js',
   './js/w3/assets.js',
+  './js/w3/people.js',
   './js/w3/person.js',
   './js/w3/world.js',
   './manifest.json',
   './models/world.dat',
 ];
 
+// קבצי הדמויות: מטמון נפרד שנשאר גם אחרי עדכון גרסה. ברירת המחדל יורדת בהתקנה, השאר כשלובשים אותו.
+// שיניתם קבצים ב־models/p או models/t? להעלות את המספר כאן.
+const MODELS = 'shaket-models-1';
+const CORE = [
+  './models/p/index.json',
+  './models/p/head_m.dat',
+  './models/p/body_m.dat',
+  './models/p/low-poly_m.dat',
+  './models/p/eyelashes01_m.dat',
+  './models/p/teeth_front_m.dat',
+  './models/p/eyebrow001_m.dat',
+  './models/p/short02_m.dat',
+  './models/p/male_casualsuit03_m.dat',
+  './models/p/shoes05_m.dat',
+  './models/p/eye_brown.webp',
+  './models/p/eyelashes01.webp',
+  './models/p/teeth_front.webp',
+  './models/p/eyebrow001.webp',
+  './models/p/short02.webp',
+  './models/p/male_casualsuit03.webp',
+  './models/p/shoes05.webp',
+  './models/p/skin_young_caucasian_male.webp',
+  './models/p/skin_young_african_male.webp',
+  './models/p/mask_beard.webp',
+  './models/p/head_f.dat',
+  './models/p/body_f.dat',
+  './models/p/low-poly_f.dat',
+  './models/p/eyelashes01_f.dat',
+  './models/p/teeth_front_f.dat',
+  './models/p/eyebrow010_f.dat',
+  './models/p/long01_f.dat',
+  './models/p/toigo_halter_dress_knee_length_f.dat',
+  './models/p/toigo_mj_cloth_shoes_f.dat',
+  './models/p/eyebrow010.webp',
+  './models/p/long01.webp',
+  './models/p/toigo_halter_dress_knee_length.webp',
+  './models/p/toigo_mj_cloth_shoes.webp',
+  './models/p/skin_young_caucasian_female.webp',
+  './models/p/skin_young_african_female.webp',
+  './models/p/mask_lips.webp',
+];
+
 self.addEventListener('install', (e) => {
   // cache: 'reload' עוקף את מטמון הדפדפן, כדי שגרסה חדשה לא תישמר עם קבצים ישנים
   e.waitUntil(caches.open(VERSION)
     .then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
+    .then(() => caches.open(MODELS))
+    .then((c) => Promise.all(CORE.map((u) => c.match(u).then((hit) => hit || c.add(new Request(u, { cache: 'reload' }))))))
     .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== MODELS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -113,6 +158,10 @@ self.addEventListener('fetch', (e) => {
         })
         .catch(() => caches.match('./index.html', { ignoreSearch: true })),
     );
+    return;
+  }
+  if (/\/models\/[pt]\//.test(url.pathname)) {
+    e.respondWith(caches.open(MODELS).then((c) => c.match(req).then((hit) => hit || fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; }))));
     return;
   }
   // stale-while-revalidate

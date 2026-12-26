@@ -62,7 +62,7 @@ with sync_playwright() as pw:
     g.evaluate("__shaketDebug.go('home')"); g.wait_for_timeout(400)
     g.locator('.pc-edit').nth(1).tap(); g.wait_for_timeout(900); audit(g, 'עורך דמות'); shot(g, 'editor')
     g.get_by_role('button', name='קוקו', exact=True).tap(); g.get_by_text('סיימתי').tap(); g.wait_for_timeout(500)
-    check('העיצוב נשמר', g.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).players[1].av.hs") == 'pony')
+    check('העיצוב נשמר', g.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).players[1].av.hs") == 'ponytail01'); check('העיצוב הוחלף על הדמות', g.evaluate("__shaketDebug.d3.W.players[1].av.hs") == 'ponytail01')
     g.get_by_role('button', name='משחק חופשי').tap(); g.wait_for_timeout(600); audit(g, 'משחק חופשי'); shot(g, 'free')
     for v in ('vault', 'settings'):
         g.evaluate(f"__shaketDebug.go('{v}')"); g.wait_for_timeout(300); audit(g, v)
@@ -137,6 +137,15 @@ with sync_playwright() as pw:
     check('בקבוק: טקסטים מלאים ולא חוזרים', len(set(raw)) == 6 and not any(c in ''.join(raw) for c in '[]|{}'), raw); g.get_by_text('לתוצאה').tap(); g.wait_for_timeout(400); check('בקבוק הסתיים', g.locator('.overlay').count() == 1)
     g.evaluate("document.querySelectorAll('.overlay').forEach(o=>o.remove());__shaketDebug.ctx.busy=false"); b.close()
     b, g = page(pw, BASE); g.evaluate("__shaketDebug.startGame('drawing')"); g.get_by_text('🎨 מתחילים').tap(); g.wait_for_timeout(300); g.locator('.pass .btn.primary').tap(); g.wait_for_timeout(300); check('ציור: שתי מילים לבחירה', g.locator('.groot .primary.huge').count() == 2); shot(g, 'draw'); g.locator('.groot .primary.huge').first.tap(); g.wait_for_timeout(300); check('ציור מתחיל', g.locator('canvas:not(.c3d)').count() == 1); check('בלי שגיאות (ציור)', not g.errs, g.errs or ''); b.close()
+
+    # דמויות: כל פריט בעורך קיים בקבצים, ברירת המחדל שמורה להתקנה בלי אינטרנט, ועיצוב מגרסה ישנה עובר
+    b, g = page(pw, {**BASE, 'players': [{'name': '', 'g': 'm', 'av': {'skin': 2, 'hs': 'beard', 'hc': 3, 'tp': 'suit', 'top': 7, 'lg': 'ripped', 'bot': 1, 'acc': 'crown'}}, {'name': '', 'g': 'f', 'av': {'hs': 'witch', 'tp': 'witch', 'top': 2, 'lg': 'cargo', 'acc': 'party'}}]})
+    av = g.evaluate("__shaketDebug.d3.W.players.map(p=>p.av)"); check('עיצוב ישן עובר לפריט דומה', av[0]['tp'] == 'male_elegantsuit01' and av[0]['fh'] == 'short' and av[0]['acc'] == 'crown' and av[0]['hc'] == 3 and av[1]['top'] == 2, av)
+    files = g.evaluate('''async()=>{const {LOOKS,ACCS}=await import('./js/data/looks.js');const idx=await (await fetch('./models/p/index.json')).json();const skip=new Set(['none','bald','stubble','short','glasses','shades','crown','party','flower','devil','halo','cat']);const bad=[];
+      for(const s of ['m','f'])for(const [k,o] of [...Object.entries(LOOKS[s]),['acc',ACCS[s]]])for(const [v] of o){if(!(await fetch(`./models/t/${s}_${k}_${v}.webp`)).ok)bad.push('thumb '+s+k+v);if(skip.has(v))continue;const it=idx[s].items[v];if(!it){bad.push(s+' '+v);continue}for(const f of [`${v}_${s}.dat`,it.t])if(!(await fetch('./models/p/'+f)).ok)bad.push(f)}return bad}'''); check('לכל פריט בעורך יש קבצים ותמונה', not files, files or '')
+    core = g.evaluate("import('./js/w3/person.js').then(m=>['m','f'].flatMap(m.coreFiles))"); sw = open(os.path.join(ROOT, 'sw.js')).read(); check('ברירת המחדל שמורה ב־sw.js', not [f for f in core if f"./models/p/{f}'" not in sw], '')
+    r = g.evaluate('''async()=>{const W=__shaketDebug.d3.W;const p=W.players[1];const {normLook}=await import('./js/data/looks.js');const f0=fetch;window.fetch=(u,...a)=>String(u).includes('kimono')?Promise.reject(new Error('offline')):f0(u,...a);const was=p.av.tp;const ok=await p.dress({...p.av,tp:'mindfront_kimono'});window.fetch=f0;return [ok,p.av.tp===was,p.body.visible]}'''); check('בלי אינטרנט: בגד חסר לא מפשיט ולא תוקע', r == [False, True, True], r)
+    n = g.evaluate("(()=>{const W=__shaketDebug.d3.W;W.frame(.016);return [W.r.info.render.calls,W.r.info.render.triangles]})()"); check('עומס ציור סביר לטלפון', n[0] < 260 and n[1] < 900000, n); check('בלי שגיאות (דמויות)', not g.errs, g.errs or ''); shot(g, 'oldlook'); b.close()
 
     # המסע השלם: כל המשחקים, כל אחד פעם אחת, ואז הדלת. אחר כך התחלה מחדש
     b, g = page(pw, {**BASE, 'journey': {'stage': 0, 'rounds': 0, 'finished': False}}); sj = lambda k: g.evaluate(f"__shaketDebug.state.{k}"); g.evaluate('__shaketDebug.state.chemOpened=true')  # הפתיחה האוטומטית נבדקת למעלה

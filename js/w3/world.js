@@ -311,7 +311,7 @@ export class World {
 
   // ---------- שחקנים ----------
   setPlayers(list) {
-    list.forEach((o, i) => { const sig = JSON.stringify(o); let p = this.players[i]; if (p && p.sex !== o.sex) { p.root.removeFromParent(); p.dispose(); p = null; } if (!p) { p = this.players[i] = new Person(o.sex, o.av, o.drunk, i + 1); p.sig = sig; this.scene.add(p.root); this.place(); } else if (p.sig !== sig) { p.dress(o.av, o.drunk); p.sig = sig; } });
+    list.forEach((o, i) => { const sig = JSON.stringify(o); let p = this.players[i]; if (p && p.sex !== o.sex) { p.root.removeFromParent(); p.dispose(); p = null; } if (!p) { p = this.players[i] = new Person(o.sex, o.av, o.drunk, i + 1); p.sig = sig; this.scene.add(p.root); this.place(); } else if (p.sig !== sig) { p.pending = p.dress(o.av, o.drunk); p.sig = sig; } });
   }
 
   setJourney({ pos, shown, emoji, react }) {
@@ -366,7 +366,7 @@ export class World {
   frame(dt) {
     dt = Math.min(dt, 0.05); this.t += dt; const t = this.t;
     if (this.mode === 'solo') {
-      const p = this.players[this.opt.p]; p.update(dt); p.root.rotation.y = this.soloYaw; const f = this.soloHead += ((this.opt.focus === 'head' ? 1 : 0) - this.soloHead) * (1 - Math.exp(-dt * 6)); const asp = this.w / this.h; const dist = lerp(Math.max(4.3, 2.4 / Math.max(0.3, asp)), 1.9, f); this.soloCam.position.set(0, lerp(1.25, 1.72, f), dist); this.soloCam.lookAt(0, lerp(0.98, 1.62, f), 0); this.r.render(this.solo, this.soloCam); return;
+      const p = this.players[this.opt.p]; p.update(dt); p.root.rotation.y = this.soloYaw; const f = this.soloHead += ((this.opt.focus === 'head' ? 1 : 0) - this.soloHead) * (1 - Math.exp(-dt * 6)); const asp = this.w / this.h; const dist = lerp(Math.max(3.8, 2.4 / Math.max(0.3, asp)), 1.45, f); this.soloCam.position.set(0, lerp(1.25, p.eyeY + 0.05, f), dist); this.soloCam.lookAt(0, lerp(0.95, p.eyeY - 0.06, f), 0); this.r.render(this.solo, this.soloCam); return;
     }
     if (!this.nodes) return;
     const P = this.players; let speed = 0;
@@ -436,9 +436,9 @@ export class World {
     const p = this.players[this.opt.p]; if (!p) return null;
     p.root.updateMatrixWorld(true); this.ray = this.ray || new T.Raycaster();
     this.ray.setFromCamera(new T.Vector2((x / this.w) * 2 - 1, 1 - (y / this.h) * 2), this.soloCam);
-    p.mesh.computeBoundingSphere(); const hit = this.ray.intersectObject(p.mesh, false)[0]; if (!hit) return null;
+    const hit = p.raycast(this.ray); if (!hit) return null;
     const q = hit.point; const at = (n) => p.bones[p.by[n]].getWorldPosition(V(0, 0, 0)); const neck = at('Neck'); const head = at('Head'); const hips = at('Hips'); const ax = Math.abs(q.x - hips.x);
-    let zone = null; if (q.y > neck.y - 0.035 && q.y < head.y + 0.03 && Math.abs(q.x - neck.x) < 0.12) zone = 'neck'; else if (ax < 0.15 && q.y < hips.y + 0.08 && q.y > hips.y - 0.2) zone = 'private'; else if (p.sex === 'f' && Math.abs(q.x - neck.x) < 0.17 && q.y < neck.y - 0.07 && q.y > neck.y - 0.3) zone = 'private';
+    let zone = null; if (q.y > neck.y - 0.035 && q.y < head.y - 0.045 && Math.abs(q.x - neck.x) < 0.12) zone = 'neck'; else if (ax < 0.15 && q.y < hips.y + 0.08 && q.y > hips.y - 0.2) zone = 'private'; else if (p.sex === 'f' && Math.abs(q.x - neck.x) < 0.17 && q.y < neck.y - 0.07 && q.y > neck.y - 0.3) zone = 'private';
     return { x: q.x, y: q.y, z: q.z, zone };
   }
 

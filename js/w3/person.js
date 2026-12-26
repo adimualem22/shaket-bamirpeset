@@ -1,254 +1,101 @@
-// דמות תלת־ממדית: הרכבה מחלקים (שיער, למעלה, למטה), צבעים, אביזרים והנפשת שלד
+// דמות תלת־ממדית: גוף אנושי, שיער, בגדים ואביזרים על שלד אחד, הבעות פנים והנפשה
 import * as T from '../vendor/three.js';
-import { raw, meta } from './assets.js';
-
-import { SKINS, HAIR_COLORS, TOPS, BOTTOMS, DRESS, normLook } from '../data/looks.js';
+import { index, part, loadPart, tex, loadTex, img, loadImage, trim, SHAPES } from './people.js';
+import { HAIR_COLORS, TOPS, BOTTOMS, TONES, EYE_TEX, ORIG, normLook, defaultLook, coversLegs, canTintTop, canTintBottom } from '../data/looks.js';
 
 const C = (hex) => new T.Color(hex);
-const mix = (a, b, k) => a.clone().lerp(b, k);
-const WHITE = C('#f4efe6');
-const DARK = C('#1b1a22');
-const GOLD = C('#e9b446');
+const GOLD = '#e9b446';
+const NAMES = { Hips: 'pelvis', Abdomen: 'spine_01', Chest: 'spine_03', Neck: 'neck_01', Head: 'head' };
+[['L', 'l'], ['R', 'r']].forEach(([S, s]) => { Object.assign(NAMES, { [`UpperArm.${S}`]: `upperarm_${s}`, [`LowerArm.${S}`]: `lowerarm_${s}`, [`Hand.${S}`]: `hand_${s}`, [`UpperLeg.${S}`]: `thigh_${s}`, [`LowerLeg.${S}`]: `calf_${s}`, [`Clav.${S}`]: `clavicle_${s}`, [`Foot.${S}`]: `foot_${s}`, [`Eye.${S}`]: `eye_${s}` }); ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb'].forEach((f) => [1, 2, 3].forEach((k) => { NAMES[`${f}${k}.${S}`] = `${f.toLowerCase()}_0${k}_${s}`; })); });
 
-function slotColor(kind, id, slot, hex, av, pal) {
-  const foot = slot.startsWith('F_');
-  const s = foot ? slot.slice(2) : slot;
-  if (s === 'Skin') return pal.skin;
-  if (s === 'Skin_Darker') return mix(pal.skin, DARK, 0.18);
-  if (kind === 'hair') {
-    if (s === 'Eye' || (s === 'Brown' && pal.sex === 'f')) return C('#1a1214');
-    if (s === 'Eyebrows' || (s === 'Hair_Brown' && pal.sex === 'f' && id !== 'sleek')) return mix(pal.hair, DARK, 0.45);
-    if (id === 'cowboy') return s === 'Red' ? pal.top : C('#8a5a34');
-    if (id === 'witch' && s === 'Purple') return mix(pal.top, DARK, 0.35);
-    if (s === 'Gold' || s === 'Earrings') return GOLD;
-    if (s === 'Black') return mix(pal.hair, DARK, 0.5);
-    if (s === 'Blue') return mix(pal.hair, WHITE, 0.25);
-    if (s === 'Red_Dark') return mix(pal.hair, DARK, 0.3);
-    return pal.hair;
-  }
-  if (s === 'White') return WHITE;
-  if (s === 'Gold') return GOLD;
-  if (foot) {
-    if (kind === 'legs' && id === 'dress') return mix(pal.top, DARK, 0.25);
-    if (s === 'Black' || s === 'Grey') return s === 'Grey' ? C('#3a3944') : C('#221f2a');
-    return pal.shoe;
-  }
-  if (kind === 'top') {
-    if (id === 'crop') return s === 'Black' ? DARK : pal.top;
-    if (id === 'vest') return s === 'Black' ? pal.top : WHITE;
-    if (id === 'suit') return s === 'Tie' ? C('#c22744') : pal.top;
-    if (id === 'shirt') return s === 'Green' ? pal.top : mix(pal.top, WHITE, 0.3);
-    if (id === 'tank' && s === 'Swat') return mix(pal.top, DARK, 0.35);
-    if (s === 'Brown2') return C('#5a3a24');
-    return pal.top;
-  }
-  if (id === 'dress' || id === 'witch') return s === 'Brown' ? C('#3a2630') : pal.top;
-  if (s === 'Brown2' || s === 'Grey' || s === 'Swat') return mix(pal.bot, DARK, 0.3);
-  if (s === 'Pink') return pal.top;
-  return pal.bot;
+// ---------- מה לובשים ----------
+const BROW = { m: 'eyebrow001', f: 'eyebrow010' };
+const ACC_FILE = { glasses: 'spamrakuen_tbm_glasses_frames_01', shades: 'toigo_round_glasses_leopard' };
+const PROC = new Set(['crown', 'party', 'flower', 'devil', 'halo', 'cat']); // אביזרים שנבנים בקוד
+const PAINT = { stubble: 0.42, short: 0.95 };
+const SKIN = (sex, s) => `skin_young_${s}_${sex === 'f' ? 'female' : 'male'}.webp`;
+
+function wardrobe(sex, av) {
+  const legs = coversLegs(sex, av); const hair = C(HAIR_COLORS[av.hc]).multiplyScalar(0.74); const top = av.top === ORIG || !canTintTop(sex, av) ? null : C(TOPS[av.top]); const bot = av.bot === ORIG || !canTintBottom(sex, av) ? null : C(BOTTOMS[av.bot]);
+  const L = [['low-poly', {}], ['eyelashes01', {}], ['teeth_front', {}], [BROW[sex], { all: hair.clone().multiplyScalar(0.8) }]];
+  if (av.hs !== 'bald') L.push([av.hs, { all: hair }]);
+  if (av.fh && av.fh !== 'none' && !PAINT[av.fh]) L.push([av.fh, { all: hair.clone().multiplyScalar(0.85) }]);
+  L.push([av.tp, legs && canTintBottom(sex, av) ? { top, bot } : { top, bot: top }]);
+  if (!legs) L.push([av.lg, { top: bot, bot }]);
+  if (av.sh !== 'none') L.push([av.sh, {}]);
+  if (av.acc !== 'none' && !PROC.has(av.acc)) L.push([ACC_FILE[av.acc] || av.acc, {}]);
+  return L.map(([id, tint]) => { const it = index[sex].items[id]; return { id, tint, it, file: `${id}_${sex}`, t: id === 'low-poly' ? `eye_${EYE_TEX[av.eye]}.webp` : it.t }; });
+}
+function needs(sex, av) {
+  const W = wardrobe(sex, av);
+  return { W, parts: [`head_${sex}`, `body_${sex}`, ...W.map((w) => w.file)], texs: W.map((w) => w.t).filter(Boolean), imgs: [SKIN(sex, 'caucasian'), SKIN(sex, 'african'), ...(sex === 'f' ? ['mask_lips.webp'] : []), ...(PAINT[av.fh] ? ['mask_beard.webp'] : [])] };
+}
+export const coreFiles = (sex) => { const n = needs(sex, defaultLook(sex)); return [...n.parts.map((f) => `${f}.dat`), ...n.texs, ...n.imgs]; }; // ברירת המחדל, נשמרת בטלפון
+export async function prepare(sex, av) { const n = needs(sex, normLook(sex, av)); await Promise.all([...n.parts.map(loadPart), ...n.texs.map(loadTex), ...n.imgs.map(loadImage)]); return n; }
+const isReady = (n) => n.parts.every(part) && n.texs.every(tex) && n.imgs.every(img);
+
+// ---------- חומרים ----------
+const RIM = 'float rim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.2);\ntotalEmissiveRadiance += vec3(0.62, 0.52, 1.0) * rim * 0.22 * (0.3 + diffuseColor.rgb);';
+// צביעת בד ושיער: הבהירות של הטקסטורה נשארת (קפלים, דוגמה), הצבע מוחלף
+function cloth(s) {
+  Object.assign(s.uniforms, this.userData.u);
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float comp; varying float vComp; uniform float uFat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvComp = comp; transformed += objectNormal * uFat;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vComp; uniform vec4 uA; uniform vec4 uB;uniform vec2 uL;')
+    .replace('#include <map_fragment>', '#include <map_fragment>\nif (vComp < 1.5) { vec4 tt = vComp < 0.5 ? uA : uB; float ll = max(vComp < 0.5 ? uL.x : uL.y, 0.0005); float lm = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = mix(diffuseColor.rgb, tt.rgb * min(pow(lm / ll, 0.75), 2.4), tt.a); }')
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${RIM}`);
+}
+function skinMat(map) { const m = new T.MeshStandardMaterial({ map, roughness: 0.58, metalness: 0 }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${RIM}`); }; return m; }
+const v4 = (c) => (c ? new T.Vector4(c.r, c.g, c.b, 1) : new T.Vector4(0, 0, 0, 0));
+const ROUGH = { eyes: 0.12, hair: 0.62, teeth: 0.35, shoes: 0.55, glasses: 0.3 };
+const FINE = /eyebrows|eyelashes|beard|moustache/; // שערות דקות: שקיפות מלאה במקום קצה חתוך
+function itemMat(w, soft) {
+  const k = w.it.k; const cut = !!w.it.cut; const m = new T.MeshStandardMaterial({ map: tex(w.t), roughness: ROUGH[k] ?? 0.82, metalness: 0, side: k === 'eyes' || k === 'teeth' ? T.FrontSide : T.DoubleSide });
+  if (soft) { m.transparent = true; m.depthWrite = false; m.alphaTest = 0.02; } else if (cut) { m.alphaTest = 0.5; m.alphaToCoverage = true; }
+  const l = w.it.lum || [1, 1, 1]; const a = w.tint.all || null;
+  m.userData.u = { uFat: { value: k === 'top' ? 0.007 : k === 'hair' && soft ? 0.0006 : 0 }, uA: { value: v4(a || w.tint.bot) }, uB: { value: v4(a || w.tint.top) }, uL: { value: new T.Vector2(l[0] || l[1] || 1, l[1] || l[0] || 1) } };
+  m.onBeforeCompile = cloth; return m;
 }
 
-// ---------- בניית הגיאומטריה ----------
-class SkinMerger {
-  constructor() { this.pos = []; this.nor = []; this.col = []; this.gls = []; this.ji = []; this.jw = []; this.idx = []; this.n = 0; }
-
-  part(r, colorOf, { skip, warp, gloss } = {}) {
-    const map = new Int32Array(r.n).fill(-1);
-    const cols = r.slots.map(([sn, hex]) => (skip && skip(sn) ? null : colorOf(sn, hex)));
-    const gl = r.slots.map(([sn]) => (gloss ? gloss(sn) : 0));
-    const v = [0, 0, 0];
-    for (let i = 0; i < r.n; i++) {
-      const c = cols[r.slot[i]];
-      if (!c) continue;
-      map[i] = this.n++;
-      v[0] = r.pos[i * 3]; v[1] = r.pos[i * 3 + 1]; v[2] = r.pos[i * 3 + 2];
-      if (warp) warp(v, r.slots[r.slot[i]][0]);
-      this.pos.push(v[0], v[1], v[2]);
-      this.nor.push(r.nor[i * 3], r.nor[i * 3 + 1], r.nor[i * 3 + 2]);
-      this.col.push(c.r, c.g, c.b);
-      this.gls.push(gl[r.slot[i]]);
-      for (let k = 0; k < 4; k++) { this.ji.push(r.ji[i * 4 + k]); this.jw.push(r.jw[i * 4 + k] / 255); }
-    }
-    for (let i = 0; i < r.idx.length; i += 3) {
-      const a = map[r.idx[i]]; const b = map[r.idx[i + 1]]; const c = map[r.idx[i + 2]];
-      if (a >= 0 && b >= 0 && c >= 0) this.idx.push(a, b, c);
-    }
-  }
-
-  // גיאומטריה קשיחה שמחוברת לעצם אחת
-  rigid(g, m4, color, joint, gloss = 0) {
-    const p = g.attributes.position; const nn = g.attributes.normal;
-    const nm = new T.Matrix4().copy(m4).invert().transpose();
-    const v = new T.Vector3();
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).applyMatrix4(m4); this.pos.push(v.x, v.y, v.z);
-      v.fromBufferAttribute(nn, i).transformDirection(nm); this.nor.push(v.x, v.y, v.z);
-      this.col.push(color.r, color.g, color.b); this.gls.push(gloss);
-      this.ji.push(joint, 0, 0, 0); this.jw.push(1, 0, 0, 0);
-    }
-    if (g.index) for (let i = 0; i < g.index.count; i++) this.idx.push(g.index.getX(i) + this.n);
-    else for (let i = 0; i < p.count; i++) this.idx.push(i + this.n);
-    this.n += p.count;
-    g.dispose();
-  }
-
-  build() {
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new T.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('color', new T.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('gls', new T.Float32BufferAttribute(this.gls, 1));
-    g.setAttribute('skinIndex', new T.Uint16BufferAttribute(this.ji, 4));
-    g.setAttribute('skinWeight', new T.Float32BufferAttribute(this.jw, 4));
-    g.setIndex(this.idx);
-    return g;
-  }
+// ---------- עור: גוון, שפתיים, זיפים וסומק ----------
+function paintSkin(cv, sex, av, drunk) {
+  const S = cv.width; const c = cv.getContext('2d'); const tone = TONES[av.skin];
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.drawImage(img(SKIN(sex, 'caucasian')), 0, 0, S, S); c.globalAlpha = tone; c.drawImage(img(SKIN(sex, 'african')), 0, 0, S, S);
+  const warm = Math.sin(Math.PI * tone) * 0.45; if (warm > 0.005) { c.globalAlpha = warm; c.globalCompositeOperation = 'soft-light'; c.fillStyle = '#c07548'; c.fillRect(0, 0, S, S); }
+  const lay = document.createElement('canvas'); lay.width = lay.height = S; const l = lay.getContext('2d');
+  const mask = (f, color, passes) => { l.globalCompositeOperation = 'source-over'; l.clearRect(0, 0, S, S); l.drawImage(img(f), 0, 0, S, S); l.globalCompositeOperation = 'source-in'; l.fillStyle = color; l.fillRect(0, 0, S, S); passes.forEach(([op, al]) => { c.globalCompositeOperation = op; c.globalAlpha = al; c.drawImage(lay, 0, 0); }); };
+  if (sex === 'f') mask('mask_lips.webp', '#b3203f', [['color', 0.8], ['multiply', 0.62]]);
+  if (PAINT[av.fh]) mask('mask_beard.webp', `#${C(HAIR_COLORS[av.hc]).multiplyScalar(0.6).getHexString()}`, [['source-over', PAINT[av.fh] * 0.8], ['multiply', PAINT[av.fh] * 0.3]]);
+  const F = index[sex].face; c.globalCompositeOperation = 'multiply'; const spot = ([u, v], r, al) => { const x = u * S; const y = (1 - v) * S; const q = c.createRadialGradient(x, y, 0, x, y, r * S); q.addColorStop(0, `rgba(235,70,80,${al})`); q.addColorStop(1, 'rgba(235,70,80,0)'); c.globalAlpha = 1; c.fillStyle = q; c.fillRect(x - r * S, y - r * S, r * S * 2, r * S * 2); };
+  const b = (sex === 'f' ? 0.16 : 0.05) + drunk * 0.16; spot(F.cheekL, 0.034, b); spot(F.cheekR, 0.034, b); if (drunk > 1) spot(F.nose, 0.02, drunk * 0.15);
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
 }
 
-const M = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(sx, sy, sz));
-
-// מידות הראש מתוך המודל: עיניים, קודקוד, רוחב
-const faceCache = {};
-function faceOf(sex) {
-  if (faceCache[sex]) return faceCache[sex];
-  const md = sex === 'f' ? meta().women : meta().men;
-  const r = raw(md.parts[sex === 'f' ? 'hair:bob' : 'hair:short']);
-  const eyeSlot = r.slots.findIndex(([s]) => s === (sex === 'f' ? 'Brown' : 'Eye'));
-  const skinSlot = r.slots.findIndex(([s]) => s === 'Skin');
-  const e = { x: 0, y: 0, z: -9, n: 0 };
-  const sk = { x: 0, y0: 9, y1: -9, z0: 9, z1: -9 };
-  for (let i = 0; i < r.n; i++) {
-    const x = r.pos[i * 3]; const y = r.pos[i * 3 + 1]; const z = r.pos[i * 3 + 2];
-    if (r.slot[i] === eyeSlot) { e.x += Math.abs(x); e.y += y; e.z = Math.max(e.z, z); e.n++; }
-    if (r.slot[i] === skinSlot) { sk.x = Math.max(sk.x, Math.abs(x)); sk.y0 = Math.min(sk.y0, y); sk.y1 = Math.max(sk.y1, y); sk.z0 = Math.min(sk.z0, z); sk.z1 = Math.max(sk.z1, z); }
+// ---------- אביזרים שנבנים בקוד, במרחב הראש ----------
+function buildProp(kind, sex, topY, color) {
+  const g = new T.Group(); const [ex, ey, ez] = index[sex].face.eye; const zc = ez - 0.1;
+  const add = (geo, col, x, y, z, rx = 0, ry = 0, rz = 0, s = null, glow = 0) => { const m = new T.Mesh(geo, new T.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0, emissive: glow ? col : '#000', emissiveIntensity: glow, side: T.DoubleSide })); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); if (s) m.scale.set(...s); m.castShadow = true; g.add(m); };
+  if (kind === 'crown') {
+    const R = 0.101; const y = topY - 0.042; add(new T.CylinderGeometry(R, R * 0.96, 0.032, 28, 1, true), GOLD, 0, y, zc, 0, 0, 0, null, 0.12);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; const x = Math.sin(a) * R; const z = zc + Math.cos(a) * R; add(new T.ConeGeometry(0.02, 0.055, 5), GOLD, x, y + 0.04, z, 0, 0, 0, null, 0.12); add(new T.SphereGeometry(0.008, 8, 6), i % 2 ? '#ff3b5e' : '#55d6ff', x, y + 0.07, z, 0, 0, 0, null, 0.5); }
+  } else if (kind === 'party') {
+    const y = topY + 0.055; add(new T.ConeGeometry(0.062, 0.18, 24), color, 0.02, y, zc + 0.01, 0, 0, -0.16); for (let i = 0; i < 9; i++) { const u = (i % 3) / 3 + 0.12; const a = i * 2.2; const r = 0.062 * (1 - u) + 0.001; add(new T.SphereGeometry(0.0075, 7, 6), GOLD, 0.02 + Math.sin(a) * r + (u - 0.5) * 0.029, y - 0.09 + u * 0.18, zc + 0.01 + Math.cos(a) * r, 0, 0, 0, null, 0.3); } add(new T.SphereGeometry(0.018, 12, 8), '#fff4e0', 0.035, y + 0.09, zc + 0.01);
+  } else if (kind === 'devil') {
+    [-1, 1].forEach((s) => { const c = new T.CatmullRomCurve3([[0.045, -0.02, 0], [0.056, 0.012, 0], [0.057, 0.036, -0.004], [0.047, 0.058, -0.008]].map(([x, y, z]) => new T.Vector3(s * x, topY + y, zc + 0.035 + z))); const t = new T.TubeGeometry(c, 14, 0.0125, 9, false); const p = t.attributes.position; const v = new T.Vector3(); const q = new T.Vector3(); for (let i = 0; i < p.count; i++) { const u = Math.floor(i / 10) / 14; c.getPointAt(u, q); v.fromBufferAttribute(p, i).sub(q).multiplyScalar(Math.max(0.03, 1 - u)).add(q); p.setXYZ(i, v.x, v.y, v.z); } t.computeVertexNormals(); add(t, '#d3122e', 0, 0, 0, 0, 0, 0, null, 0.25); });
+  } else if (kind === 'halo') {
+    add(new T.TorusGeometry(0.082, 0.0085, 10, 40), '#ffcf4d', 0, topY + 0.065, zc + 0.01, Math.PI / 2 - 0.2, 0, 0, null, 0.45);
+  } else if (kind === 'cat') {
+    [-1, 1].forEach((s) => { add(new T.ConeGeometry(0.031, 0.062, 4), '#17141d', s * 0.056, topY + 0.012, zc + 0.03, 0, Math.PI / 4, -s * 0.32, [1, 1, 0.5]); add(new T.ConeGeometry(0.019, 0.042, 4), '#ff8fb5', s * 0.0555, topY + 0.007, zc + 0.041, 0, Math.PI / 4, -s * 0.32, [1, 1, 0.4]); });
+  } else {
+    const x = 0.088; const y = ey + 0.035; const z = ez - 0.055; for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; add(new T.SphereGeometry(0.016, 10, 8), '#ff5c93', x, y + Math.sin(a) * 0.019, z + Math.cos(a) * 0.019, 0, 0, 0, [0.45, 1, 1]); } add(new T.SphereGeometry(0.011, 8, 6), GOLD, x + 0.006, y, z);
   }
-  faceCache[sex] = { ex: e.x / e.n, ey: e.y / e.n, ez: e.z, ...sk, w: sk.x };
-  return faceCache[sex];
-}
-
-export function buildGeometry(sex, av, drunk = 0) {
-  const md = sex === 'f' ? meta().women : meta().men;
-  const J = (n) => md.joints.findIndex((j) => j.n === n);
-  const pal = { sex, skin: C(SKINS[av.skin]), hair: C(HAIR_COLORS[av.hc]), top: C(TOPS[av.top]), bot: C(BOTTOMS[av.bot]), shoe: mix(C(TOPS[av.top]), DARK, 0.25) };
-  const sm = new SkinMerger();
-  const F = faceOf(sex);
-  const head = J('Head');
-  // ראש
-  const base = { bald: 'messy', long: 'bob', pony: 'updo' }[av.hs] || av.hs;
-  const hp = raw(md.parts[`hair:${base}`]);
-  const blush = C('#ff3b5e');
-  sm.part(hp, (sn, hex) => slotColor('hair', base, sn, hex, av, pal), {
-    skip: (sn) => (av.hs === 'bald' && sn === 'Hair') || ((av.acc === 'crown' || av.acc === 'party') && av.hs === 'witch' && (sn === 'Purple' || sn === 'Gold')),
-    gloss: (sn) => (/Hair|^Red$|^Pink$/.test(sn) ? 0.45 : /Eye|^Brown$/.test(sn) ? 0.9 : 0),
-    warp: (v, sn) => {
-      if (sn === 'Eyebrows') { const k = F.ex - Math.abs(v[0]); v[1] += k * (sex === 'm' ? 0.24 : 0.1) + 0.004; } // גבות רגועות ולא כועסות
-      if (av.hs === 'long' && sn === 'Hair_Blond') {
-        const y0 = F.ey - 0.01;
-        if (v[1] < y0) {
-          const d = y0 - v[1];
-          const back = v[2] < F.ez - 0.09 ? 1 : 0.55;
-          v[1] = y0 - d * (1 + 2.1 * back);
-          v[2] -= d * 0.32 * back;
-          v[0] *= 1 + d * 0.5;
-        }
-      }
-    },
-  });
-  // קוקו
-  if (av.hs === 'pony') {
-    const cz = F.z0 - 0.02;
-    const curve = new T.CatmullRomCurve3([new T.Vector3(0, F.y1 - 0.03, cz + 0.03), new T.Vector3(0, F.y1 + 0.01, cz - 0.05), new T.Vector3(0.01, F.y1 - 0.12, cz - 0.11), new T.Vector3(0, F.y1 - 0.3, cz - 0.09), new T.Vector3(-0.015, F.y1 - 0.44, cz - 0.05)]);
-    const g = new T.TubeGeometry(curve, 22, 0.05, 9, false);
-    const p = g.attributes.position; const c = new T.Vector3(); const v = new T.Vector3();
-    for (let i = 0; i < p.count; i++) { const u = Math.floor(i / 10) / 22; curve.getPointAt(u, c); const s = 0.35 + 1.0 * Math.sin(Math.PI * Math.min(1, u * 0.86 + 0.12)) - (u > 0.85 ? (u - 0.85) * 3 : 0); v.fromBufferAttribute(p, i).sub(c).multiplyScalar(Math.max(0.05, s)).add(c); p.setXYZ(i, v.x, v.y, v.z); }
-    g.computeVertexNormals();
-    sm.rigid(g, M(), pal.hair, head, 0.45);
-    sm.rigid(new T.TorusGeometry(0.026, 0.011, 8, 14), M(0, F.y1 - 0.002, cz - 0.025, 1.1), pal.top, head);
-  }
-  // פנים: ברק בעיניים, חיוך, סומק
-  const eyeZ = F.ez + 0.0015;
-  [-1, 1].forEach((s) => {
-    sm.rigid(new T.SphereGeometry(0.0042, 6, 5), M(s * F.ex + 0.004, F.ey + 0.005, eyeZ, 0, 0, 0, 1, 1, 0.5), WHITE, head, 1);
-  });
-  const mouthY = F.ey - (sex === 'f' ? 0.083 : 0.092);
-  const mw = (sex === 'f' ? 0.021 : 0.026) * (1 + drunk * 0.12);
-  const zAt = (y, x) => surfaceZ(sex, x, y);
-  const smile = new T.CatmullRomCurve3([-1, -0.5, 0, 0.5, 1].map((u) => new T.Vector3(u * mw, mouthY + u * u * (0.008 + drunk * 0.002), zAt(mouthY + u * u * 0.008, u * mw) + 0.0015)));
-  sm.rigid(new T.TubeGeometry(smile, 10, sex === 'f' ? 0.0052 : 0.0036, 6, false), M(), sex === 'f' ? mix(C('#c2283f'), pal.skin, 0.12) : mix(pal.skin, C('#5a1f1c'), 0.62), head, sex === 'f' ? 0.5 : 0);
-  if (drunk) {
-    [-1, 1].forEach((s) => { const x = s * (F.ex + 0.017); const y = F.ey - 0.041; sm.rigid(new T.SphereGeometry(0.02, 10, 8), M(x, y, zAt(y, x) + 0.0012, 0, s * 0.8, 0, 1, 0.72, 0.13), mix(pal.skin, blush, 0.22 + drunk * 0.16), head); });
-    if (drunk >= 2) { const y = F.ey - 0.042; sm.rigid(new T.SphereGeometry(0.0115, 10, 8), M(0, y, zAt(y, 0) - 0.001), mix(pal.skin, blush, 0.3 + drunk * 0.13), head, 0.3); }
-  }
-  accessory(sm, av.acc, F, head, pal, zAt);
-  // גוף
-  sm.part(raw(md.parts[`top:${av.tp}`]), (sn, hex) => slotColor('top', av.tp, sn, hex, av, pal));
-  const lg = sex === 'f' && DRESS.has(av.tp) ? av.tp : av.lg;
-  sm.part(raw(md.parts[`legs:${lg}`]), (sn, hex) => slotColor('legs', lg, sn, hex, av, pal));
-  return sm.build();
-}
-
-// עומק פני השטח של הפנים בנקודה (להצמדת פה וסומק)
-function surfaceZ(sex, x, y) {
-  const md = sex === 'f' ? meta().women : meta().men;
-  const r = raw(md.parts[sex === 'f' ? 'hair:bob' : 'hair:short']);
-  const s = r.slots.findIndex(([n]) => n === 'Skin');
-  let best = -9;
-  for (let i = 0; i < r.idx.length; i += 3) {
-    const a = r.idx[i]; if (r.slot[a] !== s) continue;
-    const b = r.idx[i + 1]; const c = r.idx[i + 2]; const P = r.pos;
-    const x0 = P[a * 3]; const y0 = P[a * 3 + 1]; const x1 = P[b * 3]; const y1 = P[b * 3 + 1]; const x2 = P[c * 3]; const y2 = P[c * 3 + 1];
-    const d = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2); if (Math.abs(d) < 1e-9) continue;
-    const u = ((y1 - y2) * (x - x2) + (x2 - x1) * (y - y2)) / d; const v = ((y2 - y0) * (x - x2) + (x0 - x2) * (y - y2)) / d; const w = 1 - u - v;
-    if (u < -0.001 || v < -0.001 || w < -0.001) continue;
-    best = Math.max(best, u * P[a * 3 + 2] + v * P[b * 3 + 2] + w * P[c * 3 + 2]);
-  }
-  return best > -8 ? best : faceOf(sex).z1 - 0.02;
-}
-
-function accessory(sm, acc, F, head, pal) {
-  const y = F.ey;
-  const z = F.z1 + 0.004;
-  if (acc === 'glasses' || acc === 'shades') {
-    const dark = C(acc === 'shades' ? '#0d0b14' : '#2a2030');
-    [-1, 1].forEach((s) => {
-      sm.rigid(new T.TorusGeometry(0.027, 0.0036, 6, 18), M(s * 0.035, y - 0.002, z, 0, s * 0.14, 0, 1.08, 0.92, 1), dark, head, 0.6);
-      if (acc === 'shades') sm.rigid(new T.CylinderGeometry(0.027, 0.027, 0.004, 18), M(s * 0.035, y - 0.002, z, Math.PI / 2, 0, s * -0.14, 1.08, 1, 0.92), C('#141020'), head, 1);
-      sm.rigid(new T.BoxGeometry(0.004, 0.005, 0.12), M(s * (F.w * 0.93), y + 0.002, z - 0.07, 0, s * -0.1, 0), dark, head, 0.4);
-    });
-    sm.rigid(new T.BoxGeometry(0.02, 0.004, 0.004), M(0, y + 0.004, z + 0.001), dark, head, 0.6);
-  } else if (acc === 'crown') {
-    const cy = F.y1 + (sm.big || 0) - 0.004; const R = 0.094;
-    sm.rigid(new T.CylinderGeometry(R, R * 0.96, 0.03, 24, 1, true), M(0, cy, (F.z0 + F.z1) / 2 - 0.012, -0.12), GOLD, head, 0.9);
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; const cx = Math.sin(a) * R; const cz = (F.z0 + F.z1) / 2 - 0.012 + Math.cos(a) * R; const up = cy + Math.cos(a) * 0.01; sm.rigid(new T.ConeGeometry(0.022, 0.06, 5), M(cx, up + 0.04, cz), GOLD, head, 0.9); sm.rigid(new T.SphereGeometry(0.009, 8, 6), M(cx, up + 0.073, cz), i % 2 ? C('#ff3b5e') : C('#55d6ff'), head, 1); }
-  } else if (acc === 'party') {
-    const c = [0.03, F.y1 + 0.1, (F.z0 + F.z1) / 2];
-    sm.rigid(new T.ConeGeometry(0.068, 0.2, 20), M(c[0], c[1], c[2], 0, 0, -0.18), pal.top, head, 0.3);
-    for (let i = 0; i < 9; i++) { const u = (i % 3) / 3 + 0.12; const a = i * 2.2; const rr = 0.068 * (1 - u) + 0.002; sm.rigid(new T.SphereGeometry(0.0085, 7, 6), M(c[0] + Math.sin(a) * rr + (u - 0.5) * 0.036, c[1] - 0.1 + u * 0.2, c[2] + Math.cos(a) * rr), GOLD, head, 0.5); }
-    sm.rigid(new T.SphereGeometry(0.02, 10, 8), M(c[0] + 0.019, c[1] + 0.1, c[2]), WHITE, head);
-  } else if (acc === 'flower') {
-    const c = [F.w + 0.012, y + 0.035, (F.z0 + F.z1) / 2 + 0.035];
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; sm.rigid(new T.SphereGeometry(0.017, 8, 6), M(c[0], c[1] + Math.sin(a) * 0.021, c[2] + Math.cos(a) * 0.021, 0, 0, 0, 0.45, 1, 1), C('#ff5c93'), head); }
-    sm.rigid(new T.SphereGeometry(0.013, 8, 6), M(c[0] + 0.006, c[1], c[2]), GOLD, head);
-  }
-}
-
-// ---------- חומר ----------
-export function personMaterial() {
-  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.74, metalness: 0 });
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float gls; varying float vGls;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGls = gls;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGls;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.45, vGls);')
-      // אור שפה עדין שמפריד את הדמות מהרקע
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat rim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);\ntotalEmissiveRadiance += vec3(0.62, 0.52, 1.0) * rim * 0.34 * (0.35 + diffuseColor.rgb);');
-  };
-  return m;
+  return g;
 }
 
 // ---------- שלד והנפשה ----------
 const e1 = new T.Euler();
 const q1 = new T.Quaternion();
 const X = Math.PI / 180;
+const live = new Set();
 
 export class Person {
   constructor(sex, av, drunk = 0, seed = 0) {
@@ -256,63 +103,72 @@ export class Person {
     this.root = new T.Group(); // מיקום וכיוון בעולם
     this.body = new T.Group(); // הטיות, קפיצות
     this.root.add(this.body);
-    this.md = sex === 'f' ? meta().women : meta().men;
-    const J = this.md.joints;
-    const world = J.map((j) => new T.Matrix4().fromArray(j.w));
-    this.bones = J.map((j) => { const b = new T.Bone(); b.name = j.n; return b; });
-    this.rest = [];
-    this.parentQ = [];
-    this.by = {};
-    const p = new T.Vector3(); const q = new T.Quaternion(); const s = new T.Vector3();
-    J.forEach((j, i) => {
-      const local = j.p < 0 ? world[i].clone() : world[j.p].clone().invert().multiply(world[i]);
-      local.decompose(p, q, s);
-      const b = this.bones[i];
-      b.position.copy(p); b.quaternion.copy(q); b.scale.copy(s);
-      this.rest.push(q.clone());
-      const pq = new T.Quaternion();
-      if (j.p >= 0) world[j.p].decompose(new T.Vector3(), pq, new T.Vector3());
-      this.parentQ.push(pq);
-      this.by[j.n] = i;
-      if (j.p >= 0) this.bones[j.p].add(b);
+    const B = index[sex].bones; const world = B.map((b) => new T.Quaternion(...b.q));
+    // רגליים ישרות במנוחה וכפות רגליים שטוחות
+    const at = (n) => B.findIndex((b) => b.n === n); ['l', 'r'].forEach((s) => { const a = B[at(`thigh_${s}`)].h; const f = B[at(`foot_${s}`)].h; const v = new T.Vector3(f[0] - a[0], f[1] - a[1], 0).normalize(); const q = new T.Quaternion().setFromUnitVectors(v, new T.Vector3((s === 'l' ? 1 : -1) * 0.025, -1, 0).normalize()); world[at(`thigh_${s}`)] = q; world[at(`calf_${s}`)] = q.clone(); });
+    this.bones = B.map((b) => { const o = new T.Bone(); o.name = b.n; return o; });
+    this.rest = []; this.parentQ = []; this.by = {}; const byN = {};
+    // הגוף נאפה ב־A-pose, וההנפשה נכתבת יחסית ל־T-pose: המנוחה כוללת את הסיבוב ביניהם
+    B.forEach((b, i) => {
+      const p = b.p < 0 ? null : B[b.p]; const pq = p ? world[b.p] : new T.Quaternion();
+      this.bones[i].position.set(b.h[0] - (p ? p.h[0] : 0), b.h[1] - (p ? p.h[1] : 0), b.h[2] - (p ? p.h[2] : 0));
+      const r = pq.clone().invert().multiply(world[i]); this.bones[i].quaternion.copy(r); this.rest.push(r); this.parentQ.push(pq); byN[b.n] = i; if (p) this.bones[b.p].add(this.bones[i]);
     });
-    this.hipsY = this.bones[this.by.Hips].position.clone();
-    const top = this.bones.find((b, i) => J[i].p < 0);
-    this.skeleton = new T.Skeleton(this.bones, world.map((m) => m.clone().invert()));
-    this.mesh = new T.SkinnedMesh(new T.BufferGeometry(), personMaterial());
-    this.mesh.frustumCulled = false;
-    this.mesh.castShadow = true;
-    this.mesh.receiveShadow = true;
-    this.body.add(top, this.mesh);
-    this.mesh.bind(this.skeleton, new T.Matrix4());
-    this.bones[this.by.Head].scale.multiplyScalar(sex === 'f' ? 1.3 : 1.26);
-    this.root.scale.setScalar(sex === 'f' ? 0.955 : 1.02);
+    Object.entries(NAMES).forEach(([k, n]) => { if (byN[n] != null) this.by[k] = byN[n]; });
+    this.skeleton = new T.Skeleton(this.bones, B.map((b) => new T.Matrix4().makeTranslation(-b.h[0], -b.h[1], -b.h[2])));
+    this.body.add(this.bones[0]); this.bones[0].updateMatrixWorld(true);
+    this.meshes = []; this.face = { smile: 0.3, blink: 0, sad: 0, open: 0 }; this.nextBlink = 1 + seed;
+    this.scale = sex === 'f' ? 1.045 : 1.02; this.root.scale.setScalar(this.scale); this.eyeY = index[sex].face.eye[1] * this.scale; this.lift = 0;
     this.cur = {}; this.tgt = {};
     this.mode = 'idle'; this.t = seed * 3.7; this.modeT = 0;
     this.speed = 0; this.drunk = drunk;
     this.lookX = 0; this.lookY = 0;
-    this.dress(av, drunk);
     this.glass = makeGlass(sex === 'f' ? '#ff4d7d' : '#38b6ff');
-    this.bones[this.by['Hand.R']].add(this.glass);
-    this.placeGlass(world[this.by['Hand.R']]);
-    this.holdGlass = true;
+    const hand = this.bones[this.by['Hand.R']]; hand.add(this.glass); this.placeGlass(hand.matrixWorld);
+    this.holdGlass = true; this.body.visible = false; live.add(this);
+    this.dress(av, drunk);
   }
 
   placeGlass(handW) {
     // כוס ביד ימין: מיקום במרחב המודל (T-pose), מומר למרחב של כף היד
     const inv = handW.clone().invert();
     const hp = new T.Vector3().setFromMatrixPosition(handW);
-    const m = new T.Matrix4().compose(new T.Vector3(hp.x - 0.095, hp.y - 0.055, hp.z + 0.02), new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2, 0, 0)), new T.Vector3(1, 1, 1));
+    const m = new T.Matrix4().compose(new T.Vector3(hp.x - 0.085, hp.y - 0.05, hp.z + 0.02), new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2, 0, 0)), new T.Vector3(1, 1, 1));
     inv.multiply(m).decompose(this.glass.position, this.glass.quaternion, this.glass.scale);
   }
 
+  // מחליף עיצוב רק כשכל הקבצים הגיעו, כך שהדמות אף פעם לא נראית בלי בגדים
   dress(av, drunk = this.drunk) {
-    this.av = normLook(this.sex, av);
-    this.drunk = drunk;
-    const old = this.mesh.geometry;
-    this.mesh.geometry = buildGeometry(this.sex, this.av, drunk);
-    old.dispose();
+    const look = normLook(this.sex, av); this.want = look; this.drunk = drunk; const n = needs(this.sex, look);
+    if (isReady(n)) { this.apply(look, n); return Promise.resolve(true); }
+    return prepare(this.sex, look).then(() => { if (this.want === look && !this.dead) this.apply(look, n); return true; }).catch((e) => {
+      console.warn('look:', e && e.message); if (this.want !== look || this.dead) return false;
+      if (!this.meshes.length && JSON.stringify(look) !== JSON.stringify(defaultLook(this.sex))) return this.dress(defaultLook(this.sex), drunk);
+      return false;
+    });
   }
+
+  clearMeshes() { this.meshes.forEach((m) => { m.removeFromParent(); if (m.userData.own) m.geometry.dispose(); }); new Set(this.meshes.map((m) => m.material)).forEach((m) => m.dispose()); this.meshes = []; if (this.prop) { this.prop.removeFromParent(); this.prop.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); this.prop = null; } }
+
+  apply(look, n) {
+    this.clearMeshes(); this.av = look; this.use = n; const { sex } = this;
+    if (!this.skinCv) { this.skinCv = document.createElement('canvas'); this.skinCv.width = this.skinCv.height = 1024; this.skinTex = new T.CanvasTexture(this.skinCv); this.skinTex.colorSpace = T.SRGBColorSpace; this.skinTex.anisotropy = 4; }
+    const sk = JSON.stringify([look.skin, look.fh, look.hc, this.drunk]); if (sk !== this.skinKey) { this.skinKey = sk; paintSkin(this.skinCv, sex, look, this.drunk); this.skinTex.needsUpdate = true; }
+    const skin = skinMat(this.skinTex);
+    const add = (g, m, shadow, own) => { const o = new T.SkinnedMesh(g, m); o.frustumCulled = false; o.castShadow = shadow; o.receiveShadow = true; o.userData.own = own; this.body.add(o); o.bind(this.skeleton, new T.Matrix4()); if (g.morphAttributes.position) { o.morphTargetInfluences = SHAPES.map(() => 0); } this.meshes.push(o); return o; };
+    // עור שמתחת לבגד לא מצויר
+    ['head', 'body'].forEach((k) => { const P = part(`${k}_${sex}`); const bits = n.W.map((w) => part(w.file).hide[k]).filter(Boolean); const hid = (v) => bits.some((b) => (b[v >> 3] >> (v & 7)) & 1); const cache = new Uint8Array(P.g.attributes.position.count); for (let v = 0; v < cache.length; v++) cache[v] = hid(v) ? 1 : 0; const out = []; for (let i = 0; i < P.idx.length; i += 3) if (!cache[P.idx[i]] && !cache[P.idx[i + 1]] && !cache[P.idx[i + 2]]) out.push(P.idx[i], P.idx[i + 1], P.idx[i + 2]);
+      const g = new T.BufferGeometry(); Object.entries(P.g.attributes).forEach(([q, a]) => g.setAttribute(q, a)); if (P.g.morphAttributes.position) { g.morphAttributes.position = P.g.morphAttributes.position; g.morphTargetsRelative = true; } g.setIndex(out); add(g, skin, true, true); });
+    n.W.forEach((w) => { const fine = FINE.test(w.it.k); const o = add(part(w.file).g, itemMat(w, fine), /outfit|top|bottom|hair|hat|shoes/.test(w.it.k), false); if (fine) o.renderOrder = 2;
+      if (w.it.k === 'hair') add(part(w.file).g, itemMat(w, true), false, false).renderOrder = 3; // קצוות רכים לשיער
+      if (w.it.k === 'bottom') { o.material.polygonOffset = true; o.material.polygonOffsetFactor = 2; o.material.polygonOffsetUnits = 4; } });
+    if (PROC.has(look.acc)) { const top = Math.max(part(`head_${sex}`).y1, look.hs === 'bald' ? 0 : Math.min(part(`head_${sex}`).y1 + 0.022, part(`${look.hs}_${sex}`).y1)); this.prop = buildProp(look.acc, sex, top, TOPS[look.top] || '#ff5c93'); const hb = index[sex].bones[this.by.Head].h; this.prop.position.set(-hb[0], -hb[1], -hb[2]); this.bones[this.by.Head].add(this.prop); }
+    const shoe = n.W.find((w) => w.it.k === 'shoes'); this.lift = shoe ? Math.max(0, -shoe.it.y0) : 0;
+    this.body.visible = true;
+    const P = new Set(); const X2 = new Set(); live.forEach((p) => { if (p.use) { p.use.parts.forEach((x) => P.add(x)); p.use.texs.forEach((x) => X2.add(x)); } }); trim(P, X2);
+  }
+
+  raycast(ray) { let best = null; this.meshes.forEach((m) => { m.computeBoundingSphere(); const h = ray.intersectObject(m, false)[0]; if (h && (!best || h.distance < best.distance)) best = h; }); return best; }
 
   set(mode) { if (this.mode !== mode) { this.mode = mode; this.modeT = 0; } }
 
@@ -325,7 +181,7 @@ export class Person {
     const sway = d ? S(t * (1.5 - d * 0.12) + this.seed) : 0;
     let hipY = 0; let hipX = 0; let jump = 0; let leanZ = sway * d * 2.6; let leanX = d ? S(t * 1.07 + 1) * d * 1.5 : 0;
     const breathe = S(t * 1.9);
-    const fingers = (side, a, th = 0) => { const s = side === 'L' ? -1 : 1; ['Index', 'Middle', 'Ring', 'Pinky'].forEach((n) => [1, 2, 3, 4].forEach((k) => { if (this.by[`${n}${k}.${side}`] != null) this.r(`${n}${k}.${side}`, 0, 0, s * a); })); this.r(`Thumb2.${side}`, 0, s * -th, 0); };
+    const fingers = (side, a, th = 0) => { const s = side === 'L' ? -1 : 1; ['Index', 'Middle', 'Ring', 'Pinky'].forEach((n) => [1, 2, 3].forEach((k) => { if (this.by[`${n}${k}.${side}`] != null) this.r(`${n}${k}.${side}`, 0, 0, s * a); })); this.r(`Thumb2.${side}`, 0, s * -th, 0); };
     const arm = (side, swing, out, elbow, twist = 0) => { const s = side === 'L' ? 1 : -1; this.r(`UpperArm.${side}`, -swing, twist * s, -s * (90 - out)); this.r(`LowerArm.${side}`, 0, -s * elbow, 0); };
     if (this.mode === 'walk') {
       const w = this.phase = (this.phase || 0) + dt * (5.1 + this.speed * 1.6);
@@ -341,7 +197,7 @@ export class Person {
       this.r('Head', -2, this.lookY, sway * d * 3);
     } else if (this.mode === 'cheer') {
       const j = Math.max(0, S(T1 * 7.2)); jump = j * 0.2; const u = S(T1 * 14) * 9;
-      arm('L', 158 + u, 12, 18); arm('R', 158 - u, 12, 18); fingers('L', 8); fingers('R', this.holdGlass ? 34 : 60);
+      this.r('Clav.L', 0, 0, 16); this.r('Clav.R', 0, 0, -16); this.r('UpperArm.L', -12, -14, 34 + u); this.r('UpperArm.R', -12, 14, -34 + u); this.r('LowerArm.L', 0, 0, 42 - u); this.r('LowerArm.R', 0, 0, -42 - u); fingers('L', 30); fingers('R', this.holdGlass ? 34 : 60);
       const c = (1 - j) * 24; this.r('UpperLeg.L', -c, 0, 5); this.r('UpperLeg.R', -c, 0, -5); this.r('LowerLeg.L', c * 2); this.r('LowerLeg.R', c * 2); this.r('Foot.L', -c + j * 28); this.r('Foot.R', -c + j * 28); hipY = -(1 - j) * 0.075;
       this.r('Chest', -8); this.r('Head', -13, S(T1 * 3) * 8, 0);
     } else if (this.mode === 'sad') {
@@ -360,10 +216,10 @@ export class Person {
       const w = S(t * 0.55 + this.seed * 2); const c = f ? 1.35 : 1;
       hipX = w * 0.022 * c;
       this.r('Hips', 0, w * 4, w * 2.6 * c); this.r('Abdomen', 0, 0, -w * 2 * c); this.r('Chest', -1.5 + breathe * 1.1, 0, -w * 1.2);
-      this.r('UpperLeg.L', -2, 6, 4 - w * 2.6 * c); this.r('UpperLeg.R', -2, -6, -4 - w * 2.6 * c); this.r('LowerLeg.L', 4 + Math.max(0, -w) * 9); this.r('LowerLeg.R', 4 + Math.max(0, w) * 9); this.r('Foot.L', -2 - Math.max(0, -w) * 6); this.r('Foot.R', -2 - Math.max(0, w) * 6);
+      this.r('UpperLeg.L', -2, 6, 2 - w * 2.6 * c); this.r('UpperLeg.R', -2, -6, -2 - w * 2.6 * c); this.r('LowerLeg.L', 4 + Math.max(0, -w) * 9); this.r('LowerLeg.R', 4 + Math.max(0, w) * 9); this.r('Foot.L', -2 - Math.max(0, -w) * 6); this.r('Foot.R', -2 - Math.max(0, w) * 6);
       if (f) { this.r('UpperArm.L', 16, 14, -47); this.r('LowerArm.L', 0, -28, -88); this.r('Hand.L', 0, 0, 30); fingers('L', 10, 0); } else { arm('L', 3 + breathe, 9, 14); fingers('L', 16); }
       const cyc = (t + this.seed * 4.3) % 9.5; const sip = this.holdGlass ? T.MathUtils.smoothstep(cyc, 6, 6.7) * (1 - T.MathUtils.smoothstep(cyc, 7.9, 8.6)) : 0;
-      if (this.holdGlass) { this.r('UpperArm.R', -(12 + sip * 34), -(8 + sip * 24), 76 - sip * 16); this.r('LowerArm.R', 0, 82 + sip * 46, 0); this.r('Hand.R', 0, 0, 0); fingers('R', 46, 25); } else { arm('R', 3 + breathe, 9, 14); fingers('R', 16); }
+      if (this.holdGlass) { /* זוויות שמביאות את שפת הכוס בדיוק לפה */ this.r('UpperArm.R', -12 - sip * 55, -8 + sip * 31, 76 + sip * 21); this.r('LowerArm.R', 0, 82 + sip * 38, 0); this.r('Hand.R', 0, -36 * sip, 0); fingers('R', 46, 25); } else { arm('R', 3 + breathe, 9, 14); fingers('R', 16); }
       this.sip = sip;
       this.r('Neck', -sip * 6); this.r('Head', -sip * 10 + S(t * 0.8) * 1.5 + this.lookX, this.lookY * (1 - sip) + S(t * 0.37 + this.seed) * 5, sway * d * 3.5 + w * 2);
       if (d >= 3 && cyc < 0.35) { hipY += 0.035 * S((cyc / 0.35) * Math.PI); this.r('Chest', -9); } // שיהוק
@@ -385,16 +241,26 @@ export class Person {
       const P = this.parentQ[i];
       this.bones[i].quaternion.copy(P).invert().multiply(q1).multiply(P).multiply(this.rest[i]);
     }
+    this.mimic(dt);
     const s = this.s || (this.s = { y: 0, x: 0, lx: 0, lz: 0 });
     s.y += (o.hipY - s.y) * k; s.x += (o.hipX - s.x) * k; s.lx += (o.leanX - s.lx) * k; s.lz += (o.leanZ - s.lz) * k;
-    this.body.position.set(s.x, s.y + o.jump, 0);
+    this.body.position.set(s.x, s.y + o.jump + this.lift, 0);
     this.body.rotation.set(s.lx * X, 0, s.lz * X);
-    this.glass.visible = this.holdGlass;
+    this.glass.visible = this.holdGlass; this.glass.userData.straw.visible = !(this.mode === 'idle' && this.sip > 0.15);
+  }
+
+  // הבעות: חיוך, מצמוץ, עצב ופה פתוח. שתויים ממצמצים לאט ועם עיניים חצי עצומות
+  mimic(dt) {
+    const f = this.face; const m = this.mode; const d = this.drunk; const k = 1 - Math.exp(-dt * 7); const go = (n, v) => { f[n] += (v - f[n]) * k; };
+    go('smile', m === 'cheer' ? 1 : m === 'sad' ? 0 : 0.34 + d * 0.13 + Math.max(0, Math.sin(this.t * 0.6 + this.seed)) * 0.22 - (this.sip || 0) * 0.3); go('sad', m === 'sad' ? 0.9 : 0); go('open', m === 'cheer' ? 0.55 + Math.sin(this.modeT * 9) * 0.15 : 0);
+    this.nextBlink -= dt; if (this.nextBlink < -0.16 - d * 0.05) this.nextBlink = 1.8 + Math.random() * 3.6; const b = this.nextBlink < 0 ? Math.sin((Math.min(1, -this.nextBlink / (0.16 + d * 0.05))) * Math.PI) : 0; f.blink = Math.max(b, d * 0.13, (this.sip || 0) * 0.45);
+    this.meshes.forEach((o) => { if (o.morphTargetInfluences) SHAPES.forEach((s, i) => { o.morphTargetInfluences[i] = f[s]; }); });
+    const gx = Math.sin(this.t * 0.43 + this.seed) > 0.75 ? 9 : 0; this.gaze = (this.gaze || 0) + (gx - (this.gaze || 0)) * (1 - Math.exp(-dt * 18)); ['Eye.L', 'Eye.R'].forEach((n) => { const b2 = this.bones[this.by[n]]; if (b2) b2.rotation.set(0, this.gaze * X, 0); });
   }
 
   headPos(v) { return this.bones[this.by.Head].getWorldPosition(v); }
 
-  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+  dispose() { this.dead = true; live.delete(this); this.clearMeshes(); if (this.skinTex) this.skinTex.dispose(); }
 }
 
 function makeGlass(color) {
@@ -405,7 +271,7 @@ function makeGlass(color) {
   liq.position.y = 0.044;
   const straw = new T.Mesh(new T.CylinderGeometry(0.003, 0.003, 0.13, 6), new T.MeshStandardMaterial({ color: '#ffd46b' }));
   straw.position.set(0.008, 0.09, 0); straw.rotation.z = -0.22;
-  g.add(liq, glass, straw);
+  g.add(liq, glass, straw); g.userData.straw = straw;
   g.children.forEach((c) => { c.position.y -= 0.05; });
   return g;
 }

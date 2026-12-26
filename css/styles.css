@@ -646,6 +646,11 @@ main.mapview { padding: 0; overflow: hidden; }
 .ed-strip { display: flex; gap: 8px; overflow-x: auto; padding: 3px 2px 5px; scrollbar-width: none; } .ed-strip::-webkit-scrollbar { display: none; }
 .ed-strip .chip { flex: 0 0 auto; min-height: 42px; }
 .dot { flex: 0 0 42px; height: 42px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .28); padding: 0; }
+.dot.orig { width: auto; flex-basis: auto; padding: 0 12px; border-radius: 21px; background: linear-gradient(135deg, #6b5bd6, #c2527e); color: #fff; font: inherit; font-size: 13px; font-weight: 800; }
+.ed-pic { flex: 0 0 74px; display: grid; justify-items: center; gap: 2px; padding: 3px 3px 5px; border: 2px solid transparent; border-radius: 16px; background: rgba(255, 255, 255, .08); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; line-height: 1.15; }
+.ed-pic img { width: 64px; height: 64px; border-radius: 12px; background: #3b2f7a; object-fit: cover; pointer-events: none; }
+.ed-pic.on { border-color: var(--accent); background: rgba(255, 255, 255, .18); }
+.ed3d .busy3d { position: absolute; inset-inline-start: 12px; top: 12px; padding: 5px 12px; border-radius: 14px; background: rgba(13, 9, 38, .72); font-size: 13px; font-weight: 700; pointer-events: none; }
 .dot.on { border-color: #fff; box-shadow: 0 0 0 3px var(--accent); }
 
 .door3d { position: absolute; inset: 0; z-index: 5; transition: opacity .4s; }
