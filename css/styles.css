@@ -749,3 +749,6 @@ main.mapview { padding: 0; overflow: hidden; }
 .bw-hit { font-size: 22px; font-weight: 900; color: var(--gold); }
 /* כפתורי יציאה ודילוג לא מסתירים גזרות */
 body:has(.bw) .fab-exit { top: calc(env(safe-area-inset-top) + 36px); }
+
+/* לבושים של הדמות המצולמת */
+.ed-fit img { height: 104px; width: 64px; object-fit: contain; }

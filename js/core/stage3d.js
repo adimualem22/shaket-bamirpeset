@@ -28,7 +28,7 @@ export function preload() {
     const { loadPhotos } = await import('../w3/photo.js');
     await Promise.all([loadAssets(), loadIndex()]);
     // עיצוב שלא ירד (אין אינטרנט) מוחלף בברירת המחדל, ששמורה בטלפון
-    await Promise.all(people().map((o) => (o.photo ? loadPhotos(o.sex) : prepare(o.sex, o.av).catch(() => prepare(o.sex, null)))));
+    await Promise.all(people().map((o) => (o.photo ? loadPhotos(o.sex, o.av) : prepare(o.sex, o.av).catch(() => prepare(o.sex, null)))));
     try { await Promise.race([document.fonts.load('900 60px Rubik', 'אב1'), new Promise((r) => setTimeout(r, 1200))]); } catch { /* */ }
     canvas = h('canvas', { class: 'c3d', 'aria-hidden': 'true' });
     W = new World(canvas);

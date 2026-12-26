@@ -2,9 +2,9 @@
 import { state, save } from './store.js';
 import { name, g } from './gender.js';
 import { h, clear, btn, sheet, buzz, HAPTIC, toast, confirmBox } from './ui.js';
-import { getOurs, loadFile, clearOurs } from './ours.js';
+import { getOurs, loadFile, clearOurs, outfitOf } from './ours.js';
 import { mount, refresh, setOpt } from './stage3d.js';
-import { LOOKS, ACCS, SKINS, HAIR_COLORS, TOPS, BOTTOMS, EYES, ORIG, normLook, coversLegs, canTintTop, canTintBottom } from '../data/looks.js';
+import { LOOKS, ACCS, SKINS, HAIR_COLORS, TOPS, BOTTOMS, EYES, ORIG, HAIR_DARK, normLook, coversLegs, canTintTop, canTintBottom } from '../data/looks.js';
 
 const sexOf = (p) => (state.players[p]?.g === 'f' ? 'f' : 'm');
 export function getAv(p) { return normLook(sexOf(p), state.players[p]?.av); }
@@ -34,9 +34,11 @@ export function openAvatarEditor(p, onDone) {
   const pics = (label, opts, key, focus) => strip(label, opts.map(([v, t]) => h('button', { type: 'button', class: `ed-pic ${getAv(p)[key] === v ? 'on' : ''}`, 'aria-pressed': String(getAv(p)[key] === v), onclick: () => pickIt(key, v, focus) },
     h('img', { src: `./models/t/${sexOf(p)}_${key}_${v}.webp`, alt: '', loading: 'lazy', decoding: 'async', width: '64', height: '64' }), h('span', null, t))));
   const colors = (label, opts, key, focus, orig) => strip(label, [...(orig ? [ORIG] : []), ...opts.keys()].map((i) => h('button', { type: 'button', class: `dot ${i === ORIG ? 'orig' : ''} ${getAv(p)[key] === i ? 'on' : ''}`, style: i === ORIG ? {} : { background: opts[i] }, 'aria-label': i === ORIG ? `${label}: מקורי` : `${label} ${i + 1}`, 'aria-pressed': String(getAv(p)[key] === i), onclick: () => pickIt(key, i, focus) }, i === ORIG ? 'מקורי' : null)));
+  let restore = () => {};
   function render() {
     const keep = [...rows.querySelectorAll('.ed-strip')].map((e) => e.scrollLeft);
     const y = rows.scrollTop;
+    restore = () => { rows.querySelectorAll('.ed-strip').forEach((e, i) => { if (keep[i]) e.scrollLeft = keep[i]; }); rows.scrollTop = y; };
     clear(rows);
     const x = sexOf(p); const L = LOOKS[x]; const av = getAv(p); const real = av.photo !== false;
     rows.append(h('div', { class: 'seg ed-style' }, [[true, '📸 מצולם'], [false, '🧍 תלת־ממד לעיצוב']].map(([v, t]) => h('button', { type: 'button', class: real === v ? 'on' : '', 'aria-pressed': String(real === v), onclick: () => { if (real !== v) pickIt('photo', v, 'body'); } }, t))));
@@ -48,12 +50,12 @@ export function openAvatarEditor(p, onDone) {
     if (!coversLegs(x, av)) rows.append(pics('למטה', L.lg, 'lg', 'body'));
     if (canTintBottom(x, av)) rows.append(colors('צבע תחתון', BOTTOMS, 'bot', 'body', true));
     rows.append(pics('נעליים', L.sh, 'sh', 'body'));
-    rows.querySelectorAll('.ed-strip').forEach((e, i) => { if (keep[i]) e.scrollLeft = keep[i]; });
-    rows.scrollTop = y;
+    restore();
   }
   // התמונות שלכם: קובץ אחד לשניכם, נשמר רק בטלפון
+  let drawn = 0;
   function ours() {
-    const box = h('div', { class: 'stack' }); rows.append(box);
+    const box = h('div', { class: 'stack' }); const my = ++drawn;
     const file = h('input', { type: 'file', hidden: true, 'aria-label': 'קובץ התמונות' });
     file.addEventListener('change', async () => {
       const f = file.files[0]; if (!f) return;
@@ -61,7 +63,16 @@ export function openAvatarEditor(p, onDone) {
       file.value = '';
     });
     getOurs().then((o) => {
-      if (!box.isConnected) return;
+      if (my !== drawn || getAv(p).photo === false) return;
+      const q = o?.[sexOf(p)];
+      if (q) {
+        const av = getAv(p); const now = outfitOf(q, av);
+        if (q.outfits.length > 1) rows.append(strip('לבוש', q.outfits.map((f) => h('button', { type: 'button', class: `ed-pic ed-fit ${now === f ? 'on' : ''}`, 'aria-pressed': String(now === f), onclick: () => pickIt('pf', f.id, 'body') }, h('img', { src: f.th, alt: '' }), h('span', null, f.name)))));
+        const dots = (label, list, all, key, focus) => strip(label, [ORIG, ...list].map((i) => { const on = (av[key] ?? ORIG) === i; return h('button', { type: 'button', class: `dot ${i === ORIG ? 'orig' : ''} ${on ? 'on' : ''}`, style: i === ORIG ? {} : { background: all[i] }, 'aria-label': i === ORIG ? `${label}: מקורי` : `${label} ${i + 1}`, 'aria-pressed': String(on), onclick: () => pickIt(key, i, focus) }, i === ORIG ? 'מקורי' : null); }));
+        if (now.dye) rows.append(dots('צבע הבגד', [...TOPS.keys()], TOPS, 'pt', 'body'));
+        if (now.poses.idle.mask) rows.append(dots('צבע שיער', HAIR_DARK, HAIR_COLORS, 'ph', 'head'));
+      }
+      rows.append(box); restore();
       box.append(btn(o ? '📂 החלפת התמונות שלנו' : '📂 טעינת התמונות שלנו', () => file.click(), 'gold block'), file,
         h('p', { class: 'small muted center' }, 'התמונות נשמרות רק בטלפון הזה ולא עולות לאינטרנט.'));
       if (o) box.append(btn('חזרה לדמויות של המשחק', async () => { if (!(await confirmBox('למחוק את התמונות שלכם מהמשחק?', 'כן, למחוק'))) return; await clearOurs(); wear(); render(); }, 'ghost block'));

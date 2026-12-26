@@ -5,6 +5,7 @@ export const TONES = [0.04, 0.2, 0.42, 0.68, 0.95, 0.12, 0.3, 0.55];
 export const HAIR_COLORS = ['#17110f', '#43281a', '#80502b', '#d8a448', '#b23a1e', '#6a4be0', '#ff6fae', '#dcdce4', '#2b1a12', '#5f3a20', '#a8743c', '#efd08a', '#7d1f2c', '#8c8c94', '#1f6fd0', '#1f9a7a'];
 export const TOPS = ['#2f8fe6', '#ff5c93', '#1fb889', '#ffb42e', '#8b45e8', '#e52a4b', '#f1ede4', '#20243c', '#0f0f14', '#7d1f2c', '#0f6b5c', '#c8a27a', '#f47b3c', '#8f96a3', '#f3c6cf', '#1d3f8f'];
 export const BOTTOMS = ['#27407a', '#1d1d26', '#6e4a2b', '#8a2450', '#256b57', '#d9d2c4', '#5f7fb0', '#8f96a3', '#c9a77c', '#b3202f'];
+export const HAIR_DARK = [9, 1, 2, 4, 12, 6, 5, 14, 0]; // צבעים שנראים אמיתיים על שיער כהה בתמונה
 export const ORIG = -1; // הצבע המקורי של הבד
 export const EYES = ['#5a3a22', '#5f7d4a', '#4f86b8', '#8b959b'];
 export const EYE_TEX = ['brown', 'green', 'blue', 'grey'];

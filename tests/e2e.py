@@ -109,6 +109,14 @@ with sync_playwright() as pw:
     g.locator('input[type=file]').set_input_files(good); g.get_by_text('החלפת התמונות שלנו').wait_for(); g.wait_for_timeout(600); check('התמונות שלנו על שתי הדמויות', own() == [1.7, 1.7], own()); shot(g, 'ours'); audit(g, 'עורך עם התמונות שלנו')
     g.reload(); g.wait_for_function("window.__shaketDebug && __shaketDebug.d3.status == 'ready'", timeout=60000); g.wait_for_timeout(600); check('התמונות נשמרות אחרי סגירה', own() == [1.7, 1.7], own())
     g.evaluate("__shaketDebug.d3.W.players.forEach(p=>{p.set('walk');p.update(.02)})"); check('הליכה עם תמונת הגב', g.evaluate("__shaketDebug.d3.W.players.every(p=>p.pose=='back')"))
+    # לבושים וצבעים: בוחרים, צובעים, נשמר, וקובץ בלי צביעה לא מציג צבעים
+    red = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='; pose = lambda s: {'w': .5, 'h': 1.71, 'ax': .5, 'img': png(s), 'mask': red, 'ref': [.05, .01]}
+    pk2 = {'kind': 'shaket-photos', 'v': 2, 'people': {'f': {'tall': 1.66, 'outfits': [{'id': 'a', 'name': 'שמלה', 'dye': True, 'poses': {'idle': pose('f')}}, {'id': 'b', 'name': 'ז׳קט', 'poses': {'idle': pose('m')}}]}}}; json.dump(pk2, open(good, 'w'))
+    P1 = lambda k: g.evaluate(f"(()=>{{const p=__shaketDebug.d3.W.players[1];return {k}}})()")
+    g.locator('.pc-edit').nth(1).tap(); g.locator('input[type=file]').set_input_files(good); g.locator('.ed-fit').first.wait_for(); g.wait_for_timeout(500); check('לבושים: שניים בעורך', g.locator('.ed-fit').count() == 2 and P1('p.wear.id') == 'a'); audit(g, 'עורך לבושים')
+    g.get_by_role('button', name='צבע הבגד 6', exact=True).tap(); g.wait_for_timeout(500); check('צבע הבגד עובד', P1('p.u.dye.value.x') == 1); g.get_by_role('button', name='צבע שיער 13', exact=True).tap(); g.wait_for_timeout(400); check('צבע שיער עובד', P1('p.u.dye.value.y') == 1)
+    g.get_by_role('button', name='ז׳קט', exact=True).tap(); g.wait_for_timeout(700); check('החלפת לבוש', P1('p.wear.id') == 'b' and P1('p.u.dye.value.x') == 0 and g.get_by_role('button', name='צבע הבגד 6', exact=True).count() == 0)
+    g.get_by_text('סיימתי').tap(); g.reload(); g.wait_for_function("window.__shaketDebug && __shaketDebug.d3.status == 'ready'", timeout=60000); g.wait_for_timeout(600); check('הלבוש נשמר', P1('p.wear.id') == 'b' and P1('p.u.dye.value.y') == 1)
     g.locator('.pc-edit').first.tap(); g.get_by_text('חזרה לדמויות של המשחק').tap(); g.get_by_text('כן, למחוק').tap(); g.get_by_text('טעינת התמונות שלנו').wait_for(); g.wait_for_timeout(600); check('מחיקה מחזירה את הדמויות של המשחק', own() == [1.8, 1.72], own())
     check('שום תמונה לא נשלחת החוצה', not sent, sent); check('בלי שגיאות (תמונות)', not [e for e in g.errs if 'ours' not in e], g.errs or ''); b.close()
 
