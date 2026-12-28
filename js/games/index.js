@@ -35,10 +35,22 @@ import catmouse from './catmouse.js';
 import blindmaze from './blindmaze.js';
 import backdraw from './backdraw.js';
 import auction from './auction.js';
+import lips from './lips.js';
+import barman from './barman.js';
+import tictac from './tictac.js';
+import snakes from './snakes.js';
+import sumo from './sumo.js';
+import lastline from './lastline.js';
+import heist from './heist.js';
+import telepathy from './telepathy.js';
+import touchwhat from './touchwhat.js';
+import pulse from './pulse.js';
+import mission from './mission.js';
 import escapeRoom from './escape.js';
 
 export const GAMES = [reverse, clock, forehead, taboo, drawing, twister, typing, battleship,
   reflex, simon, knowme, trivia, bottle, steady, tower, balloon, truths,
   brim, poison, horses, mines, wire, hotcold, roulette,
-  scale, halves, penalty, hockey, highlow, tug, fishing, tray, catmouse, blindmaze, backdraw, auction, escapeRoom];
+  scale, halves, penalty, hockey, highlow, tug, fishing, tray, catmouse, blindmaze, backdraw, auction,
+  lips, barman, tictac, snakes, sumo, lastline, heist, telepathy, touchwhat, pulse, mission, escapeRoom];
 export const byId = Object.fromEntries(GAMES.map((gm) => [gm.id, gm]));

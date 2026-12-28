@@ -13,6 +13,7 @@ import { nightSummary, fmtDuration, rivalryTable, balancePick } from './core/sum
 import { editCustomContent, customCount } from './core/custom.js';
 import { openBedroom, bedroomBack, voucherPool, voucherFill, agreementDone } from './core/bedroom.js';
 import { openAvatarEditor, drunkOf, drunkLabel } from './core/avatar.js';
+import { missionChip, missionTick, missionExpire } from './core/mission.js';
 import { initBack, armExit } from './core/back.js';
 import { posOf, nodeCount, stageOfNode, ZONES, newJourney, fixJourney, currentId, skipCurrent } from './core/journey.js';
 import { mount as mount3d, refresh as refresh3d, preload as preload3d, debug as debug3d } from './core/stage3d.js';
@@ -61,7 +62,7 @@ function renderTopbar() {
       h('div', { class: 'nm' }, name(p)),
       h('div', { class: 'ct' }, h('span', null, `🥤${s.sips}`), h('span', null, `🥃${s.shots}`), h('span', null, `🎟️${s.vouchers}`)));
   };
-  topbar.append(chip(0), h('button', { type: 'button', class: 'btn-chaser', onclick: () => { buzz(HAPTIC.tap); openWheel(); } }, "🥃 צ'ייסר עכשיו"), chip(1));
+  put(topbar, chip(0), h('div', { class: 'top-mid' }, h('button', { type: 'button', class: 'btn-chaser', onclick: () => { buzz(HAPTIC.tap); openWheel(); } }, "🥃 צ'ייסר עכשיו"), missionChip(renderTopbar)), chip(1));
 }
 
 function openAdjust(p) {
@@ -216,7 +217,7 @@ function go(v) {
   renderNav();
   renderTopbar();
   if (v === 'setup') renderSetup();
-  else if (v === 'home') renderHome();
+  else if (v === 'home') { renderHome(); missionExpire(renderTopbar); }
   else if (v === 'vault') renderVault();
   else if (v === 'settings') renderSettings();
 }
@@ -233,7 +234,7 @@ function renderSetup() {
     h('div', { class: 'hero' },
       setupHost,
       h('h1', null, 'שקט במרפסת'),
-      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 36 מיני-משחקים וחדר בריחה של 15 פרקים, מתחיל רגוע ונגמר בסף רתיחה.')),
+      h('p', { class: 'muted' }, 'ערב שתייה לזוג, במרפסת, בלי רעש. 47 מיני-משחקים וחדר בריחה של 15 פרקים, מתחיל רגוע ונגמר בסף רתיחה.')),
     h('div', { class: 'card stack' },
       h('label', { class: 'field' }, '🙋‍♂️ השם שלו', n0),
       h('label', { class: 'field' }, '🙋‍♀️ השם שלה', n1),
@@ -269,6 +270,7 @@ const GAME_CAT = {
   twister: 'touch', steady: 'touch', tower: 'touch', balloon: 'touch',
   brim: 'touch', wire: 'touch', mines: 'talk', hotcold: 'touch', poison: 'brain', horses: 'speed', roulette: 'speed',
   scale: 'talk', auction: 'talk', backdraw: 'touch', blindmaze: 'touch', tray: 'touch', catmouse: 'brain', penalty: 'brain', halves: 'brain', highlow: 'brain', fishing: 'speed', hockey: 'speed', tug: 'speed',
+  lips: 'talk', barman: 'brain', tictac: 'brain', snakes: 'speed', sumo: 'speed', lastline: 'brain', heist: 'talk', telepathy: 'talk', touchwhat: 'touch', pulse: 'touch', mission: 'talk',
 };
 function isFav(id) { return Array.isArray(state.favs) && state.favs.includes(id); }
 function toggleFav(id) {
@@ -683,6 +685,8 @@ function makeCtx(gm, root) {
         ctx.busy = false;
       }
       logGame(gm.id, result?.winner);
+      missionTick(gm.id);
+      renderTopbar();
       const adv = journey ? journeyAdvance(gm.id) : null;
       if (adv) await celebrate(adv);
       if (ctx.alive) endScreen(gm, result, adv);

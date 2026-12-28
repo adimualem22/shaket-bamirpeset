@@ -45,6 +45,7 @@ export function defaults() {
     escape: { ch: 0, starter: 0, done: false }, // חדר הבריחה — נשמר בין ערבים
     favs: [], // משחקים מועדפים
     played: {}, // כמה פעמים שיחקתם בכל משחק, מכל הערבים
+    mission: null, // משימות סודיות פעילות: {left, m:[{t, st}]}, רק לערב הזה
     homeCat: 'all', // סינון במסך הבית
   };
 }

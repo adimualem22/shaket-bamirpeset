@@ -1,4 +1,4 @@
-"""משחק 20 משחקים מההתחלה עד הסוף, במגע אמיתי (CDP), ובודק את החוקים.
+"""משחק 31 משחקים מההתחלה עד הסוף, במגע אמיתי (CDP), ובודק את החוקים.
 הרצה: python3 tests/games.py [--shots DIR] [--small] [שמות משחקים]"""
 import functools, http.server, json, os, socketserver, sys, threading, time
 from playwright.sync_api import sync_playwright
@@ -326,7 +326,142 @@ def bottle(g):
     tap(g, 'לתוצאה 🥃'); finished(g, 'סובב את הבקבוק')
 
 if SMALL: VP = (360, 640)
-ALL = dict(brim=brim, poison=poison, horses=horses, roulette=roulette, mines=mines, wire=wire, hotcold=hotcold, scale=scale, backdraw=backdraw, auction=auction, catmouse=catmouse, blindmaze=blindmaze, fishing=fishing, tray=tray, penalty=penalty, halves=halves, highlow=highlow, hockey=hockey, tug=tug, bottle=bottle)
+# ---------- משחקי 4.5 ----------
+def raw(g, sel): return g.evaluate("s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.x,r.y,r.width,r.height]}", sel)
+def lips(g):
+    start(g, 'lips', 'לזוז בשקט')
+    for k in range(4):
+        ready(g); ans = D(g, '.ans')
+        if k == 0: shot(g, 'lips-1'); overflow(g, 'שפתיים')
+        check('שפתיים: אין סימני תבנית במשפט', '[' not in ans and '{' not in ans, ans); tap(g, 'אמרתי ✋'); ready(g); o = g.locator('.knowme-opt'); check('שפתיים: 4 אפשרויות', o.count() == 4) if k == 0 else None
+        if k == 0: shot(g, 'lips-2')
+        txt = o.all_inner_texts(); i = txt.index(ans); o.nth(i if k in (0, 2) else (i + 1) % 4).tap(); t = drank(g); check('שפתיים: טעות = המנחש שותה', 'לא קראת נכון' in t) if k == 1 else None
+    finished(g, 'שפתיים')
+def barman(g):
+    r = g.evaluate("import('./js/games/barman.js').then(m=>[m.match(m.mix([3,2,0,1]),m.mix([3,2,0,1])),m.match(m.mix([3,2,0,1]),m.mix([0,0,5,0])),m.match(m.mix([3,2,0,1]),m.mix([3,2.5,0,1])),m.match(m.mix([6,4,0,2]),m.mix([3,2,0,1]))])"); check('הברמן: זהה 100, רחוק נמוך, כמות לא משנה', r[0] == 100 and r[1] < 40 and 80 < r[2] < 100 and r[3] == 100, r)
+    start(g, 'barman', 'לבר 🍹')
+    for k in range(3):
+        g.wait_for_timeout(300); shot(g, f'barman-{k}'); ready(g)
+        for q in range(2):
+            if q: ready(g)
+            if k == 0 and q == 0:
+                x, y, w, hh = raw(g, '.bar-bottle'); touch(g, 'touchStart', [(0, x + w / 2, y + hh / 2)]); g.wait_for_timeout(900); touch(g, 'touchEnd', []); g.wait_for_timeout(100); check('הברמן: החזקה מוזגת', g.evaluate("parseInt(document.querySelector('.bar-glass i').style.height)") > 10); shot(g, 'barman-pour'); overflow(g, 'הברמן')
+            g.evaluate("x=>__shaketDebug.ctx.dbg.set(x?[...__shaketDebug.ctx.dbg.goal]:[1,1,8,0])", q == 0); tap(g, 'זה הצבע ✋'); g.wait_for_timeout(200)
+        shot(g, 'barman-res') if k == 0 else None; check('הברמן: מזיגה מדויקת 100%', '100%' in g.locator('.groot').inner_text()); tap(g, 'ממשיכים'); drank(g)
+    finished(g, 'הברמן')
+def tictac(g):
+    r = g.evaluate("import('./js/games/tictac.js').then(m=>[m.place([0,1,5],8),m.lineOf([1,5,8]),m.lineOf([8,0,4]),m.lineOf([0,1])])"); check('איקס עיגול: הרביעי מוחק את הישן', r[0] == [1, 5, 8] and r[1] is None and r[2] and r[3] is None, r)
+    start(g, 'tictac', 'מתחילים ❌⭕')
+    for k in range(2):
+        g.wait_for_timeout(300); me = D(g, '.turn'); seq = [0, 1, 4, 2, 3, 6, 5] if k == 0 else None
+        c = lambda i: (g.locator('.tt-cell').nth(i).tap(), g.wait_for_timeout(80))
+        if k == 0:
+            # X:0,4,3 (אין שלשה) O:1,2,6; X שם 5 => 0 נמחק ונשארים 4,3,5 = שלשה
+            for i in seq[:6]: c(i)
+            check('איקס עיגול: הישן מהבהב', g.locator('.tt-cell.old').count() == 1); shot(g, 'tictac-1'); overflow(g, 'איקס עיגול'); c(5); g.wait_for_timeout(300); shot(g, 'tictac-2'); t = drank(g)
+            check('איקס עיגול: המשבצת הישנה התפנתה והשלשה נספרה', 'שלשה' in t)
+        else:
+            w2 = 1 - me
+            for i in [0, 3, 1, 4, 8, 5]: c(i)
+            t = drank(g)
+    n = 0
+    while not g.locator('.end3d').count() and n < 3:
+        n += 1; g.wait_for_timeout(500)
+        if g.locator('.overlay:not(.closing)').count(): drank(g); g.wait_for_timeout(800); continue
+        if g.locator('.tt-cell').count():
+            for i in [0, 3, 1, 4, 2]: g.locator('.tt-cell').nth(i).tap(); g.wait_for_timeout(80)
+            drank(g)
+    g.wait_for_selector('.end3d', timeout=15000); check('איקס עיגול: מגיע לסוף ולמסך הסיום', True)
+def snakes(g):
+    start(g, 'snakes', 'לשחרר את הנחשים')
+    for k in range(2):
+        g.wait_for_function("__shaketDebug.ctx.dbg.st==='run'", timeout=15000); s = raw(g, '.snk-pad.h0'); x, y = s[0] + s[2] / 2, s[1] + s[3] / 2; s1 = raw(g, '.snk-pad.h1'); x1, y1 = s1[0] + s1[2] / 2, s1[1] + s1[3] / 2
+        # שחקן 1 מסתובב במעגלים גדולים בעדינות, שחקן 0 נכנס בקיר ימין
+        touch(g, 'touchStart', [(0, x, y)]); touch(g, 'touchStart', [(0, x, y), (1, x1, y1)]); touch(g, 'touchMove', [(0, x - 40, y), (1, x1, y1 + 20)]); g.wait_for_timeout(500); check('נחשים: הגרירה מסובבת', abs(abs(D(g, '.sn[0].a')) - 3.14) < .35, D(g, '.sn[0].a')) if k == 0 else None
+        if k == 0: shot(g, 'snakes-1')
+        g.wait_for_function("__shaketDebug.ctx.dbg.st==='done'", timeout=20000); check('נחשים: רק מי שנכנס בקיר נפסל', D(g, '.sn[0].dead') and not D(g, '.sn[1].dead')) if k == 0 else None; touch(g, 'touchEnd', []); drank(g)
+    finished(g, 'נחשים')
+def sumo(g):
+    r = g.evaluate("""import('./js/games/sumo.js').then(m=>{const hit=(p,c1)=>{const w=[{y:.2,v:-m.power(p),c:0,rest:1},{y:-.2,v:0,c:c1,rest:1}];for(let i=0;i<600;i++)m.stepSumo(w,1/240);return -w[1].y-.2};return [hit(.9,0),hit(.9,.5),hit(.1,0),m.power(2)]})"""); check('סומו: מלאה חזקה מקצרה, וטוען נהדף יותר', r[1] > r[0] > r[2] > 0 and r[3] == 0, [round(v, 2) for v in r])
+    start(g, 'sumo', 'לזירה 🤼')
+    for k in range(2):
+        g.wait_for_function("__shaketDebug.ctx.dbg.st==='run'", timeout=15000); s = raw(g, '.sumo-pad.h0'); x, y = s[0] + s[2] / 2, s[1] + s[3] / 2
+        for n in range(14):
+            touch(g, 'touchStart', [(0, x, y)]); g.wait_for_timeout(950); touch(g, 'touchEnd', [])
+            if k == 0 and n == 1: shot(g, 'sumo-1')
+            g.wait_for_timeout(350)
+            if D(g, '.st') == 'done': break
+        check(f'סומו: מכות מלאות הודפות החוצה ({n + 1} מכות)', D(g, '.st') == 'done' and n > 0); t = drank(g)
+    finished(g, 'סומו')
+def lastline(g):
+    r = g.evaluate("Promise.all([import('./js/core/drop.js'),import('./js/data/lastline.js')]).then(([d,l])=>[l.default.length,l.default.every(x=>d.simulate(x,x.s)==='in'&&d.simulate(x,[])!=='in'&&d.inkOf(x.s)<=x.ink)])"); check('קו אחרון: כל השלבים פתירים, ולא בלי קו', r == [48, True], r)
+    start(g, 'lastline', 'לתת לי את העט')
+    for k in range(6):
+        ready(g); g.wait_for_timeout(250); good = k % 2 == 0
+        for n in range(1 if good else 3):
+            pts = D(g, '.L.s') if good else [[3, 95], [12, 95]]; a, b = [g.evaluate("p=>__shaketDebug.ctx.dbg.xy(p)", p) for p in pts]; touch(g, 'touchStart', [(0, *a)])
+            for i in range(1, 9): touch(g, 'touchMove', [(0, a[0] + (b[0] - a[0]) * i / 8, a[1] + (b[1] - a[1]) * i / 8)])
+            touch(g, 'touchEnd', []); g.wait_for_timeout(80)
+            if k == 4: shot(g, 'lastline-1'); overflow(g, 'קו אחרון')
+            g.get_by_text('לשחרר את הטיפה').tap(); g.wait_for_function("['draw','done'].includes(__shaketDebug.ctx.dbg.st)", timeout=20000)
+        g.wait_for_timeout(500); shot(g, 'lastline-2') if k == 5 else None; t = drank(g); check(f"קו אחרון: שלב {k + 1} {'נפתר עם הפתרון' if good else 'נכשל בקו גרוע'}", ('הכני' in t) == good, t[:60].replace('\n', ' '))
+    finished(g, 'קו אחרון')
+def heist(g):
+    r = g.evaluate("import('./js/games/heist.js').then(m=>[m.split(5,true,false,false),m.split(5,true,true,false),m.split(5,false,false,false),m.split(5,false,false,true)])"); check('השוד: חוקי החלוקה', [x['drink'] for x in r] == [[0, 5], [3, 3], [0, 0], [3, 3]] and r[2]['pot'] == 7, r)
+    start(g, 'heist', 'לכספת 💰')
+    for k, (a, b) in enumerate([(0, 0), (0, 1), (1, 1), (0, 0), (0, 0)]):
+        shot(g, 'heist-1') if k == 1 else None; tap(g, 'בוחרים בסתר'); pot = D(g, '.pot')
+        for v in (a, b): ready(g); shot(g, 'heist-2') if k == 0 else None; overflow(g, 'השוד') if k == 0 else None; g.locator('.heist-opt.steal' if v else '.heist-opt.share').tap(); g.wait_for_timeout(100)
+        if k == 1: g.wait_for_timeout(2300); shot(g, 'heist-3')
+        if a or b or k == 4: t = drank(g); check(f'השוד: סיבוב {k + 1} מספר השלוקים מדויק', str(pot if a != b else -(-pot // 2)) in t, (pot, t[:90].replace('\n', ' ')))
+        else: g.wait_for_timeout(3400)
+    finished(g, 'השוד')
+def telepathy(g):
+    start(g, 'telepathy', 'להתחבר 🧠')
+    for k in range(6):
+        ready(g); o = D(g, '.q.o'); shot(g, 'telepathy-1') if k == 0 else None; overflow(g, 'טלפתיה') if k == 0 else None; g.locator('.knowme-opt').filter(has=g.locator('xpath=.')).evaluate_all("(e,v)=>e.find(b=>b.dataset.o===v).click()", o[0]); ready(g); g.evaluate("v=>[...document.querySelectorAll('.knowme-opt')].find(b=>b.dataset.o===v).click()", o[1] if k == 1 else o[0])
+        g.wait_for_timeout(1100); shot(g, 'telepathy-2') if k == 0 else None
+        if k == 1: t = drank(g); check('טלפתיה: לא התאים = שניכם', t.count('לא קלטתם') == 2)
+        else: tap(g, 'הלאה')
+    finished(g, 'טלפתיה')
+def touchwhat(g):
+    start(g, 'touchwhat', 'לעצום עיניים')
+    for k in range(6):
+        ready(g)
+        if k == 0: shot(g, 'touch-1'); a = D(g, '.it.t'); g.locator('.btn.ghost').last.tap(); g.wait_for_timeout(100); check('מה נגע בך: אפשר להחליף', D(g, '.it.t') != a)
+        it = D(g, '.it.t'); tap(g, 'נגעתי, אפשר'); g.wait_for_timeout(150); check('מה נגע בך: 6 אפשרויות עם התשובה', g.locator('.tw-opt').count() == 6 and g.locator('.tw-opt').evaluate_all("(e,v)=>e.filter(b=>b.dataset.o===v).length", it) == 1) if k == 0 else None
+        if k == 0: shot(g, 'touch-2'); overflow(g, 'מה נגע בך')
+        g.evaluate("([v,ok])=>[...document.querySelectorAll('.tw-opt')].find(b=>(b.dataset.o===v)===ok).click()", [it, k % 3 != 0]); drank(g)
+    finished(g, 'מה נגע בך')
+def pulse(g):
+    start(g, 'pulse', 'לתת יד 💓')
+    for k in range(4):
+        ready(g)
+        for q in range(2):
+            tap(g, 'מתחילים לספור'); shot(g, 'pulse-1') if k == 0 and q == 0 else None; g.wait_for_selector('.pulse-val', timeout=25000)
+            if q and k != 1: g.locator('.pulse-step').first.tap(); g.locator('.pulse-step').first.tap()
+            shot(g, 'pulse-2') if k == 0 and q else None; overflow(g, 'דופק') if k == 0 and q else None; tap(g, 'זה המספר ✋'); g.wait_for_timeout(150)
+            if not q: s = g.locator('.lips-say').inner_text(); check('דופק: משפט נקי', '[' not in s, s); shot(g, 'pulse-w') if k == 0 else None; tap(g, 'לחשתי, סופרים')
+        shot(g, 'pulse-3') if k == 0 else None; tap(g, 'ממשיכים'); t = drank(g); check('דופק: עלה = המתרגש, לא עלה = הלוחש', ('הסגיר' in t) if k != 1 else ('לא עבדה' in t)) if k < 2 else None
+    finished(g, 'דופק')
+def mission(g):
+    M = "JSON.parse(localStorage.getItem('%s')).mission" % KEY
+    def go():
+        start(g, 'mission', 'לקבל משימה')
+        for q in range(2): ready(g); shot(g, 'mission-1') if q == 0 else None; overflow(g, 'משימה') if q == 0 else None; t = g.locator('.mis-opt').first.inner_text(); check('משימה: טקסט נקי', '[' not in t and '{' not in t, t); g.locator('.mis-opt').first.tap(); g.wait_for_timeout(100)
+        shot(g, 'mission-2'); tap(g, 'ממשיכים כרגיל'); done_end()
+    end = lambda: (g.evaluate("__shaketDebug.startGame('reflex')"), g.wait_for_timeout(200), g.evaluate("void __shaketDebug.ctx.finish({title:'x',winner:null,entries:[]})"), done_end())
+    def done_end():
+        for _ in range(3):  # אולי גם הפתעת בר אחרי מסך השתייה
+            drank(g); g.wait_for_timeout(700)
+            if g.locator('.end3d').count() and not g.locator('.overlay:not(.closing)').count(): return
+    go(); check('משימה: נספרים 3 משחקים, והמשימה עצמה לא', g.evaluate(M + '.left') == 3); end(); check('משימה: יורד אחרי משחק', g.evaluate(M + '.left') == 2); g.evaluate("__shaketDebug.go('home')"); g.wait_for_timeout(300); shot(g, 'mission-home')
+    g.locator('.spy-chip').tap(); g.wait_for_timeout(350); shot(g, 'mission-3'); own = g.evaluate(M + '.m.map(x=>x.t)'); txt = g.locator('.overlay').last.inner_text(); check('משימה: החלון לא חושף משימות', not any(o in txt for o in own)); g.get_by_text('הצלחתי ✅').first.tap(); g.wait_for_timeout(100); shot(g, 'mission-4'); tap(g, 'כן, נפלתי בפח'); g.wait_for_timeout(300); t = drank(g); check('משימה: הצלחה = השני שותה', 'נפלת בפח' in t)
+    check('משימה: השנייה ממשיכה', g.evaluate(M + '.m.map(x=>x.st).join()') == 'win,on'); g.wait_for_timeout(300); end(); end(); g.evaluate("__shaketDebug.go('home')"); g.wait_for_timeout(500); shot(g, 'mission-5'); tap(g, 'לא קרה'); g.wait_for_timeout(300); t = drank(g); check('משימה: נגמר הזמן = שותים ונסגר', 'המשימה לא בוצעה' in t and g.evaluate(M) is None and g.locator('.spy-chip').count() == 0)
+    go(); g.evaluate("__shaketDebug.go('home')"); g.wait_for_timeout(200); g.locator('.spy-chip').tap(); g.wait_for_timeout(300); g.get_by_text('תפסו אותו').tap(); tap(g, 'ניחוש נכון'); g.wait_for_timeout(300); check('משימה: נתפס = הוא שותה', 'נתפסת על חם' in drank(g)); check('משימה: מגיעה לסוף', True)
+
+ALL = dict(brim=brim, poison=poison, horses=horses, roulette=roulette, mines=mines, wire=wire, hotcold=hotcold, scale=scale, backdraw=backdraw, auction=auction, catmouse=catmouse, blindmaze=blindmaze, fishing=fishing, tray=tray, penalty=penalty, halves=halves, highlow=highlow, hockey=hockey, tug=tug, bottle=bottle,
+    lips=lips, barman=barman, tictac=tictac, snakes=snakes, sumo=sumo, lastline=lastline, heist=heist, telepathy=telepathy, touchwhat=touchwhat, pulse=pulse, mission=mission)
 with sync_playwright() as pw:
     for n in av or ALL:
         b, g = boot(pw, GL if n == 'hotcold' else NOGL)
